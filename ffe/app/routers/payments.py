@@ -21,7 +21,8 @@ def _sup_orders(p: Project, led) -> dict:
         ctx = ordering.pay_context(ov.o, ov)
         out.setdefault(str(ov.o.supplier_id), []).append(dict(
             id=ov.o.id, ref=ov.label, stage=ov.stage, draft=not ov.o.confirmed, number=ov.o.number, total=round(ov.total, 2),
-            paid=round(ov.paid, 2), left=round(max(ov.balance, 0.0), 2), dep=round(ov.deposit_left, 2), ctx=ctx))
+            paid=round(ov.paid, 2), left=round(max(ov.balance, 0.0), 2), dep=round(ov.deposit_left, 2), ctx=ctx,
+            pct=ov.o.deposit_pct or 0))
     for rows in out.values():
         rows.sort(key=lambda r: (r["draft"], r["number"]))
     return out

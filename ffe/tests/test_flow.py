@@ -1983,7 +1983,7 @@ def flow(c):
     # one payment to a supplier, shared between its orders: the rest is credit; the split can change later; never more than paid
     from app.models import PaymentAllocation as _PA, SchemaMark as _SM
     db=SessionLocal(); _sdp=db.get(_O,_so).supplier_id; _paid0={o_: _bz.Ledger(db.get(_P,pid_o)).paid.get(o_,0) for o_ in (_so,_so2)}; db.close()
-    h=c.get(f"/p/{pid_o}/payments/new").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Split oldest first" in h
+    h=c.get(f"/p/{pid_o}/payments/new").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Fill automatically" in h and 'data-word="Deposit"' in h and "deposit due" in h
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit",f"alloc_{_so}":"260"}, follow_redirects=False)
     assert "err=" in r.headers["location"] and "more%20than%20the%20payment" in r.headers["location"] and f"/payments/new?supplier={_sdp}&err=" in r.headers["location"]  # more than paid: refused, back on the form with the supplier
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit","reference":"SPLIT1",f"alloc_{_so}":"100",f"alloc_{_so2}":"50","sure":"1"}, follow_redirects=False)

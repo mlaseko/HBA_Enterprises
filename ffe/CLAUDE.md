@@ -308,7 +308,7 @@ components. No external fonts or assets.
   page's `#record` (`supplier_id`, `alloc_<order>` in the currency paid via `routers/payments._shares`) and
   `payment_allocate.html` (`alloc_<order>` in CNY), both through `_alloc.html` (`alloc_table`; app.js `form[data-alloc]`: the
   supplier's rows, Deposit / Balance / Split oldest first, the live `.al-sum`, `_allocCheck` / `_allocWarnings` / `_allocSays`
-  hooks the `form[data-pay]` submit calls). Never name it `ordering.allocate`: that one shares an order line between rooms.
+  hooks the `form[data-pay]` submit calls; `suggest()` fills the boxes by itself on the record form as the amount is typed: deposits still due (`data-dep`) first, oldest confirmed order first, then balances (`data-left`); a box typed in or set by a button is marked `data-hand` and kept while the rest flows around it; drafts (`data-draft`) only by hand; Fill automatically (`.al-split`) clears the marks; the Allocate page fills only on that button; auto-filled boxes carry `.al-auto`). Never name it `ordering.allocate`: that one shares an order line between rooms.
 - **Payments are typed in the currency paid.** Both payment forms use `_pay_amount.html` (`pay_amount(due, note)`): amount +
   `currency` radios with no default (required; the route refuses without one), `ordering.pay_amount` stores CNY (USD × rate),
   `ordering.pay_context(o, ov)` (total, paid, deposit, left, pays) goes to the page as `data-ctx` (order page) / `data-orders`
