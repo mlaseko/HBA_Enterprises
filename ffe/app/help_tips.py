@@ -308,7 +308,8 @@ TIPS = {
                "<b>By supplier</b> (the first tab) has one card per supplier: on orders, paid, credit and to pay always in view. Open a card for its orders and its payments.",
                "<b>To pay, by order</b> lists every confirmed order with money due; the order number opens the order. <b>All payments</b> lists every payment with the orders it paid and its receipt.",
                "<b>Allocate</b> on a payment changes how it is shared between the orders, or gives its credit to an order later."],
-        tips=["Every amount shows both currencies: the project's first, the other in grey under it (the yuan is the amount as stored, not converted back). A Total row sums each list.",
+        tips=["Tap an order number (or a pill under Paid for) for a quick look at the order without leaving the page; <b>Open the order</b> goes to its page.",
+              "Every amount shows both currencies: the project's first, the other in grey under it (the yuan is the amount as stored, not converted back). A Total row sums each list.",
               "On orders = the confirmed orders' totals. To pay = on orders − paid to them. Drafts count once they are confirmed.",
               "A payment for one order can also be recorded on the order itself (its Payments section). An order paid in full makes its rooms Paid."]),
     "payment_new": dict(
@@ -318,7 +319,8 @@ TIPS = {
                "Type the <b>amount</b> and choose the currency it was paid in (yuan or dollars); add the type, reference and receipt photo.",
                "Share it: type an amount per order, or press <b>Deposit</b> / <b>Balance</b> under a box, or <b>Split oldest first</b>. Leave a box empty for nothing to that order.",
                "<b>Record payment</b>. What is not shared stays as credit with the supplier, to allocate later from <b>All payments</b>."],
-        tips=["The same amount to the same supplier within a week asks first, in case it is recorded twice."]),
+        tips=["Tap an order number to see the order in a window on top: its products, what is paid and still to pay, its payments. Close it and the form is as you left it.",
+              "The same amount to the same supplier within a week asks first, in case it is recorded twice."]),
     "cartons": dict(
         title="Boxes", anchor="packing",
         what="One line per box, from the shop to site. Each box carries a room code and 'Box n of N', so it lands in the right room.",

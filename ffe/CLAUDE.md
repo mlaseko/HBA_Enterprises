@@ -470,8 +470,8 @@ ALTER TABLE projects ADD COLUMN deposit_pct / soon_days / balance_days / lcl_up_
 ALTER TABLE quotations ADD COLUMN replaces_id INTEGER;                                    -- a revised sheet: the earlier document it corrected
 ALTER TABLE projects ADD COLUMN show_currency VARCHAR(3) NOT NULL DEFAULT 'CNY';           -- the designer's pages: amounts in USD or CNY
 ALTER TABLE quotes ADD COLUMN option_label VARCHAR(60) NOT NULL DEFAULT '';              -- one of the options to choose ('' = a plain quote)
-ALTER TABLE orders ADD COLUMN baseline TEXT NOT NULL DEFAULT '';
-ALTER TABLE orders ADD COLUMN title VARCHAR(80) NOT NULL DEFAULT '';                     -- the order's short description ("Tiles")                         -- the version an order's changes count from (JSON)
+ALTER TABLE orders ADD COLUMN baseline TEXT NOT NULL DEFAULT '';                         -- the version an order's changes count from (JSON)
+ALTER TABLE orders ADD COLUMN title VARCHAR(80) NOT NULL DEFAULT '';                     -- the order's short description ("Tiles")
 ALTER TABLE products ADD COLUMN cheaper VARCHAR(240) NOT NULL DEFAULT '';                 -- look for a cheaper option of it (the note)
 ALTER TABLE products ADD COLUMN cheaper_price FLOAT NOT NULL DEFAULT 0;                    -- the budget price per unit for it (CNY)
 ALTER TABLE cartons ADD COLUMN order_id INTEGER;                                          -- the order a box came from (the shop's packing list)
@@ -648,6 +648,7 @@ ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;               
   `#sourcing` card (shown while a product has no quote), and attention lines: quotations expiring within 7 days or expired
   (`Quotation.expires`, not revised, with products still open), uploads not saved, categories with no quote (→ `#inquiry`).
 
+- **Order quick view.** `GET /p/<id>/orders/<o>/quick` renders `buying/_order_quick.html` (the money, the products with their room codes, the allocations; Close / Purchase order / Open the order; `.qv-order` widens the box) through the same `a[data-quick]` handler: the order links on the Payments page, the record form and Allocate (`_alloc.html` `a.al-ref`).
 - **Item quick view.** `GET /p/<id>/items/<item>/quick` renders `items/_quick.html` (a fragment, read-only). Any
   `a[data-quick]` whose href is the item page opens it in a `.modal.qv` box (app.js) instead of navigating; Ctrl/⌘ click
   and no-JS still open the page. Used on the Buying product page, order lines, the line picks and the quotation's

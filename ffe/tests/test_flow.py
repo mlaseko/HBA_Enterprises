@@ -2080,6 +2080,10 @@ def flow(c):
     h=c.get(f"/p/{pid_o}/orders/{oid}").text; assert 'od-h-desc">· Tiles and skirting' in h, 1; assert f"Purchase order 采购订单 {_oref} · Tiles and skirting" in h, h.split('id="wechat-text">')[1][:80]; assert "Change the description" in h
     assert "Tiles and skirting" in c.get(f"/p/{pid_o}/orders").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments/new").text
     assert c.get(f"/p/{pid_o}/orders/{oid}/po.pdf").status_code==200
+    # the order's quick view: a fragment the Payments pages open on top of the page (a[data-quick])
+    h=c.get(f"/p/{pid_o}/orders/{oid}/quick").text; assert "<html" not in h and 'id="qv-title"' in h and "Tiles and skirting" in h and "Open the order" in h and "Still to pay" in h and "Payments" in h
+    assert f'href="/p/{pid_o}/orders/{oid}" data-quick' in c.get(f"/p/{pid_o}/payments/new").text and f"/orders/{oid}#payments\" data-quick" in c.get(f"/p/{pid_o}/payments").text
+    assert c.get(f"/p/{pid_o}/orders/999999/quick").status_code==404
     c.post(f"/p/{pid_o}/orders/{oid}/title", data={"title":""}); db=SessionLocal(); assert db.get(_O,oid).title==""; db.close()
     assert "Add a description" in c.get(f"/p/{pid_o}/orders/{oid}").text
     print("orders ok")

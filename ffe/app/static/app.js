@@ -714,8 +714,8 @@
   boxes.forEach(function (b) { b.addEventListener('change', refresh); });
   refresh();
 })();
-// Item quick view: a link with data-quick (an item on the Buying pages) opens the item's details on top of the page
-// (GET <href>/quick, items/_quick.html) instead of leaving it; × / Close / Esc / the backdrop close it and you stay
+// Quick view: a link with data-quick (an item on the Buying pages, an order on the Payments pages) opens its details on
+// top of the page (GET <href>/quick: items/_quick.html, buying/_order_quick.html) instead of leaving it; × / Close / Esc / the backdrop close it and you stay
 // where you were. Ctrl/⌘/middle click, or no JavaScript, still opens the item page itself.
 (function () {
   var box = null, before = null, lbOpen = false;
@@ -739,7 +739,7 @@
     fetch(href.replace(/[?#].*$/, '') + '/quick', {credentials: 'same-origin'})
       .then(function (r) { return r.text(); })
       .then(function (html) { panel.innerHTML = html; var c = panel.querySelector('button[data-qv-close]'); if (c) c.focus(); })
-      .catch(function () { panel.innerHTML = '<p>Could not load the item. <a href="' + href + '">Open it</a></p>'; });
+      .catch(function () { panel.innerHTML = '<p>Could not load it. <a href="' + href + '">Open the page</a></p>'; });
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-quick]');

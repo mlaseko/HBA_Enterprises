@@ -48,7 +48,7 @@
     <div class="tbl"><table>
       <thead><tr><th>Order</th><th>Stage</th><th class="num">Total</th><th class="num">Paid</th><th class="num">To pay</th></tr></thead>
       <tbody>{% for ov in c.ovs %}
-      <tr><td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments">{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}{% if not ov.o.confirmed %} <span class="small muted">draft</span>{% endif %}</td>
+      <tr><td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments" data-quick>{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}{% if not ov.o.confirmed %} <span class="small muted">draft</span>{% endif %}</td>
         <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
         <td class="num">{{ ov.total|cur_both(2) }}</td><td class="num">{{ ov.paid|cur_both(2) }}</td>
         <td class="num b">{{ (ov.balance if ov.balance > 0 else 0)|cur_both(2) }}</td></tr>
@@ -61,7 +61,7 @@
       <thead><tr><th>Date</th><th>Paid for</th><th>Type</th><th class="num">Amount</th><th>Reference</th><th></th></tr></thead>
       <tbody>{% for pay in c.pays %}
       <tr><td class="nowrap">{{ pay.paid_on.strftime('%d %b %Y') if pay.paid_on else '' }}</td>
-        <td class="pay-for">{% for a in pay.allocations %}<a class="pill pay-al" href="/p/{{ p.id }}/orders/{{ a.order_id }}#payments"><b>{{ refs.get(a.order_id, 'Order') }}</b>{% if pay.allocations|length > 1 or pay.credit > 0.005 %} {{ a.amount|cur_txt(2) }}{% endif %}</a> {% endfor %}{% if pay.credit > 0.005 %}<span class="pill pay-credit" title="Not allocated to an order yet: credit with the supplier">credit {{ pay.credit|cur_txt(2) }}</span>{% endif %}</td>
+        <td class="pay-for">{% for a in pay.allocations %}<a class="pill pay-al" href="/p/{{ p.id }}/orders/{{ a.order_id }}#payments" data-quick><b>{{ refs.get(a.order_id, 'Order') }}</b>{% if pay.allocations|length > 1 or pay.credit > 0.005 %} {{ a.amount|cur_txt(2) }}{% endif %}</a> {% endfor %}{% if pay.credit > 0.005 %}<span class="pill pay-credit" title="Not allocated to an order yet: credit with the supplier">credit {{ pay.credit|cur_txt(2) }}</span>{% endif %}</td>
         <td><span class="pill">{{ pay.kind }}</span></td>
         <td class="num b">{{ pay.amount|cur_both(2) }}</td>
         <td class="small">{{ pay.reference }}</td>
@@ -98,7 +98,7 @@
     <tbody>
     {% for ov in due %}
     <tr>
-      <td><a class="b nowrap" href="/p/{{ p.id }}/orders/{{ ov.o.id }}">{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}</td>
+      <td><a class="b nowrap" href="/p/{{ p.id }}/orders/{{ ov.o.id }}" data-quick>{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}</td>
       <td>{{ ov.o.supplier.name if ov.o.supplier else 'Shop not known' }}</td>
       <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
       <td class="small nowrap{{ ' red' if ov.late }}">{{ ov.o.ready_date.strftime('%d %b %Y') if ov.o.ready_date else '—' }}</td>
@@ -127,7 +127,7 @@
     <tr>
       <td class="nowrap">{{ pay.paid_on.strftime('%d %b %Y') if pay.paid_on else '' }}</td>
       <td>{% if pay.supplier %}<a href="/suppliers/{{ pay.supplier.id }}?project={{ p.id }}">{{ pay.supplier.name }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td class="pay-for">{% for a in pay.allocations %}<a class="pill pay-al" href="/p/{{ p.id }}/orders/{{ a.order_id }}#payments"><b>{{ refs.get(a.order_id, 'Order') }}</b>{% if pay.allocations|length > 1 or pay.credit > 0.005 %} {{ a.amount|cur_txt(2) }}{% endif %}</a> {% endfor %}{% if pay.credit > 0.005 %}<span class="pill pay-credit" title="Not allocated to an order yet: credit with the supplier">credit {{ pay.credit|cur_txt(2) }}</span>{% endif %}</td>
+      <td class="pay-for">{% for a in pay.allocations %}<a class="pill pay-al" href="/p/{{ p.id }}/orders/{{ a.order_id }}#payments" data-quick><b>{{ refs.get(a.order_id, 'Order') }}</b>{% if pay.allocations|length > 1 or pay.credit > 0.005 %} {{ a.amount|cur_txt(2) }}{% endif %}</a> {% endfor %}{% if pay.credit > 0.005 %}<span class="pill pay-credit" title="Not allocated to an order yet: credit with the supplier">credit {{ pay.credit|cur_txt(2) }}</span>{% endif %}</td>
       <td><span class="pill">{{ pay.kind }}</span></td>
       <td class="num b">{{ pay.amount|cur_both(2) }}</td>
       <td>{{ pay.reference }}</td>
