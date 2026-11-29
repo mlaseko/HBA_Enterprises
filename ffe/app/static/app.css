@@ -2144,3 +2144,10 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .ps-total{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-right:46px}
 .ps-sp{visibility:hidden}
 @media(max-width:700px){.ps-figs{gap:6px 14px}.ps-figs>span{min-width:0;flex:1 1 40%}.ps-rec{width:100%;justify-content:center}.ps-sp{display:none}.ps-total{padding-right:20px}}
+/* an order's description after its number ("KH-026 · Tiles") */
+.od-desc{color:var(--muted);font-weight:500}
+.od-ref-desc{display:block;font-size:.9rem;font-weight:600;color:var(--muted);margin-top:1px}
+.od-h-desc{font-weight:600}
+.od-titlef{margin:2px 0 6px}.od-titlef>summary{cursor:pointer;color:var(--accent);list-style:none;display:inline}
+.od-titlef>summary::-webkit-details-marker{display:none}
+.od-titlef-f{gap:8px;margin-top:6px;flex-wrap:nowrap}.od-titlef-f .in{max-width:320px}

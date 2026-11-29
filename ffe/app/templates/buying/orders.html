@@ -81,7 +81,7 @@
     {% for ov in group %}{% set o = ov.o %}
     <div class="od-cell">
     <a class="od-card" href="/p/{{ p.id }}/orders/{{ o.id }}" style="--c:{{ STAGE_COLORS[ov.stage] }}">
-      <span class="od-top"><span class="ref">{{ ov.ref }}</span><span class="badge" style="--c:{{ STAGE_COLORS[ov.stage] }}">{{ ov.stage }}</span></span>
+      <span class="od-top"><span class="ref">{{ ov.ref }}{% if ov.title %}<span class="od-ref-desc">{{ ov.title }}</span>{% endif %}</span><span class="badge" style="--c:{{ STAGE_COLORS[ov.stage] }}">{{ ov.stage }}</span></span>
       <span class="shop">{{ o.supplier.name if o.supplier else 'Shop not known' }}</span>
       <span class="m">{{ ov.lines|length }} product{{ 's' if ov.lines|length != 1 }} · {{ ov.rooms|length }} room line{{ 's' if ov.rooms|length != 1 }}{% if o.confirmed_on %} · confirmed {{ o.confirmed_on.strftime('%d %b') }}{% endif %}</span>
       {% if o.ready_date %}<span class="m ready{{ ' late' if ov.late }}{{ ' soon' if ov.soon }}"><svg class="ic sm"><use href="#i-clock"/></svg>Ready by {{ o.ready_date.strftime('%d %b %Y') }}{% if ov.ready_text %} · {{ ov.ready_text }}{% endif %}</span>{% endif %}

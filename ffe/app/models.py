@@ -684,6 +684,7 @@ class Order(Base):
     terms: Mapped[str] = mapped_column(String(200), default="")
     deliver_to: Mapped[str] = mapped_column(Text, default="")
     supplier_ref: Mapped[str] = mapped_column(String(80), default="")
+    title: Mapped[str] = mapped_column(String(80), default="")  # the designer's short description ("Tiles", "Windows and doors")
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     # the version the changes are counted from (JSON, ordering.set_baseline): the order as first seen, then as confirmed or as

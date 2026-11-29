@@ -243,7 +243,7 @@
     {% set ov_ = orders.get(pu.order_id) if pu.order_id else none %}
     <div class="pu-order">
       {% if ov_ %}
-      <a class="od-chip" href="/p/{{ p.id }}/orders/{{ pu.order_id }}" style="--c:{{ ORDER_COLORS[ov_.stage] }}"><svg class="ic sm"><use href="#i-receipt"/></svg><b>Order {{ ov_.ref }}</b><span class="badge" style="--c:{{ ORDER_COLORS[ov_.stage] }}">{{ ov_.stage }}</span>{% if ov_.o.ready_date %}<span class="muted small">ready by {{ ov_.o.ready_date.strftime('%d %b') }}</span>{% endif %}</a>
+      <a class="od-chip" href="/p/{{ p.id }}/orders/{{ pu.order_id }}" style="--c:{{ ORDER_COLORS[ov_.stage] }}"><svg class="ic sm"><use href="#i-receipt"/></svg><b>Order {{ ov_.label }}</b><span class="badge" style="--c:{{ ORDER_COLORS[ov_.stage] }}">{{ ov_.stage }}</span>{% if ov_.o.ready_date %}<span class="muted small">ready by {{ ov_.o.ready_date.strftime('%d %b') }}</span>{% endif %}</a>
       {% elif pu.supplier %}{% set dr = drafts.get(pu.supplier_id) %}
       <span class="small muted">Not on an order yet.</span>
       <form method="post" action="{{ '/p/' ~ p.id ~ '/orders/' ~ dr.o.id ~ '/add' if dr else '/p/' ~ p.id ~ '/orders/new' }}">

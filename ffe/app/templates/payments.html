@@ -48,7 +48,7 @@
     <div class="tbl"><table>
       <thead><tr><th>Order</th><th>Stage</th><th class="num">Total</th><th class="num">Paid</th><th class="num">To pay</th></tr></thead>
       <tbody>{% for ov in c.ovs %}
-      <tr><td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments">{{ ov.ref }}</a>{% if not ov.o.confirmed %} <span class="small muted">draft</span>{% endif %}</td>
+      <tr><td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments">{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}{% if not ov.o.confirmed %} <span class="small muted">draft</span>{% endif %}</td>
         <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
         <td class="num">{{ ov.total|cur_both(2) }}</td><td class="num">{{ ov.paid|cur_both(2) }}</td>
         <td class="num b">{{ (ov.balance if ov.balance > 0 else 0)|cur_both(2) }}</td></tr>
@@ -98,7 +98,7 @@
     <tbody>
     {% for ov in due %}
     <tr>
-      <td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}">{{ ov.ref }}</a></td>
+      <td><a class="b nowrap" href="/p/{{ p.id }}/orders/{{ ov.o.id }}">{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}</td>
       <td>{{ ov.o.supplier.name if ov.o.supplier else 'Shop not known' }}</td>
       <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
       <td class="small nowrap{{ ' red' if ov.late }}">{{ ov.o.ready_date.strftime('%d %b %Y') if ov.o.ready_date else '—' }}</td>

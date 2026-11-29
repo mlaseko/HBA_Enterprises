@@ -2074,6 +2074,14 @@ def flow(c):
     _cmap=_TTF("_chk", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if "__file__" in globals() else ".", "app/static/fonts/CJK-subset.ttf")).face.charToGlyph
     _zh=set(_re.findall(r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]", "".join(open(x_, encoding="utf-8").read() for x_ in _glob.glob("app/pdf/*.py"))))
     assert _zh and all(ord(ch) in _cmap for ch in _zh), [ch for ch in _zh if ord(ch) not in _cmap]
+    # an order's description after its number: "KH-001 · Tiles" on the order, the Orders page, Payments, WeChat and the PO
+    r=c.post(f"/p/{pid_o}/orders/{oid}/title", data={"title":"  Tiles   and   skirting "}, follow_redirects=False); assert "ok=" in r.headers["location"]
+    db=SessionLocal(); _ot=db.get(_O,oid); assert _ot.title=="Tiles and skirting"; _oref=_od.ref(_ot); assert _od.label(_ot)==f"{_oref} · Tiles and skirting"; db.close()
+    h=c.get(f"/p/{pid_o}/orders/{oid}").text; assert 'od-h-desc">· Tiles and skirting' in h, 1; assert f"Purchase order 采购订单 {_oref} · Tiles and skirting" in h, h.split('id="wechat-text">')[1][:80]; assert "Change the description" in h
+    assert "Tiles and skirting" in c.get(f"/p/{pid_o}/orders").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments/new").text
+    assert c.get(f"/p/{pid_o}/orders/{oid}/po.pdf").status_code==200
+    c.post(f"/p/{pid_o}/orders/{oid}/title", data={"title":""}); db=SessionLocal(); assert db.get(_O,oid).title==""; db.close()
+    assert "Add a description" in c.get(f"/p/{pid_o}/orders/{oid}").text
     print("orders ok")
     # ---- Shipping: boxes to the warehouse, into a shipment, to site; the rooms follow their boxes ----
     from app import shipping as _sh

@@ -4,7 +4,7 @@ for WeChat. Every change ends with buying.settle, so the room lines' statuses fo
 from datetime import date
 from urllib.parse import quote as urlquote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -126,7 +126,18 @@ def order_page(request: Request, order_id: int, p: Project = Depends(get_project
                   today=date.today().isoformat(), due=round(due, 2), due_kind="Deposit" if deposit_next else "Balance",
                   STAGE_COLORS=od.STAGE_COLORS, STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], sort=sort, SORTS=od.LINE_SORTS, ch=ch, cheaper_q=cheaper_q, flags=flags,
                   free_rooms=lambda pu: od.free_rooms(p, pu), pay_ctx=od.pay_context(o, ov), boxes=_pk_boxes(p, o), box_where=_where, sim=_sim(p, ov),
-                  refs={x.id: od.ref(x) for x in led.orders})
+                  refs={x.id: od.label(x) for x in led.orders})
+
+
+@router.post("/p/{project_id}/orders/{order_id}/title")
+def save_title(order_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db), title: str = Form("")):
+    """The order's short description ("Tiles"), shown after its number on every page, the PO and the WeChat message."""
+    o = _order(db, p, order_id)
+    if o is None:
+        return _to(p)
+    o.title = " ".join(title.split())[:80]
+    db.commit()
+    return _to(p, order_id, ok=f"Description saved: {od.label(o)}." if o.title else "Description removed.")
 
 
 @router.post("/p/{project_id}/orders/{order_id}")
@@ -140,6 +151,8 @@ async def save_order(request: Request, order_id: int, p: Project = Depends(get_p
     o.terms = (form.get("terms") or "").strip()[:200]
     o.deliver_to = (form.get("deliver_to") or "").strip()
     o.supplier_ref = (form.get("supplier_ref") or "").strip()[:80]
+    if "title" in form:
+        o.title = " ".join((form.get("title") or "").split())[:80]
     o.notes = (form.get("notes") or "").strip()
     if o.confirmed and form.get("confirmed_on"):
         o.confirmed_on = _date(form.get("confirmed_on", "")) or o.confirmed_on

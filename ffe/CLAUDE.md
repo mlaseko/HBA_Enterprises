@@ -69,7 +69,7 @@ app/buying.py          Buying: order_qty() (allowance + whole packs), Group (a p
                        Ledger (once per request: purchase views pv, by_order, order totals, paid from p.payments; light product
                        rows when the page has not loaded p.products; state()/target()), settle() (prune + flush + expire_all
                        + the statuses of lines on orders), leave_order(), lines_of(); stages up to Ordered / Paid
-app/ordering.py        orders: initials()/ref() ("KH-003"), deposit_from_terms(), next_number() (never reuses: orders_made),
+app/ordering.py        orders: initials()/ref() ("KH-003"), label() ("KH-003 · Tiles": `Order.title`, the designer's description; `OrderView.title` / `.label`; set by `POST /orders/<o>/title` or the Details form; shown on the order, the Orders cards, Payments, the supplier page, the PO and the WeChat text), deposit_from_terms(), next_number() (never reuses: orders_made),
                        new_order()/add()/take_off()/confirm()/unconfirm()/delete()/record_payment(), claim()/loose_payments()
                        (earlier payments on no order counted toward an order), OrderView (lines, total,
                        deposit, paid, balance, stage Draft | Deposit due | Balance due | Paid, changed, late/soon/collect,
@@ -470,7 +470,8 @@ ALTER TABLE projects ADD COLUMN deposit_pct / soon_days / balance_days / lcl_up_
 ALTER TABLE quotations ADD COLUMN replaces_id INTEGER;                                    -- a revised sheet: the earlier document it corrected
 ALTER TABLE projects ADD COLUMN show_currency VARCHAR(3) NOT NULL DEFAULT 'CNY';           -- the designer's pages: amounts in USD or CNY
 ALTER TABLE quotes ADD COLUMN option_label VARCHAR(60) NOT NULL DEFAULT '';              -- one of the options to choose ('' = a plain quote)
-ALTER TABLE orders ADD COLUMN baseline TEXT NOT NULL DEFAULT '';                         -- the version an order's changes count from (JSON)
+ALTER TABLE orders ADD COLUMN baseline TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN title VARCHAR(80) NOT NULL DEFAULT '';                     -- the order's short description ("Tiles")                         -- the version an order's changes count from (JSON)
 ALTER TABLE products ADD COLUMN cheaper VARCHAR(240) NOT NULL DEFAULT '';                 -- look for a cheaper option of it (the note)
 ALTER TABLE products ADD COLUMN cheaper_price FLOAT NOT NULL DEFAULT 0;                    -- the budget price per unit for it (CNY)
 ALTER TABLE cartons ADD COLUMN order_id INTEGER;                                          -- the order a box came from (the shop's packing list)

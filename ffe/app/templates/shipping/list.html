@@ -41,7 +41,7 @@
     <div class="tbl tr-stack"><table class="pv-tbl">
       <thead><tr><th>Order</th><th class="num">m³</th><th class="num">kg</th><th>Known</th><th>Packed by the shop</th></tr></thead>
       <tbody>{% for ov, s in plan.sims %}<tr>
-        <td class="who"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#volume">{{ ov.ref }}</a> <span class="small muted">{{ ov.o.supplier.name if ov.o.supplier else '' }}</span></td>
+        <td class="who"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#volume">{{ ov.label }}</a> <span class="small muted">{{ ov.o.supplier.name if ov.o.supplier else '' }}</span></td>
         <td class="num" data-l="m³">{{ s.cbm|num(2) }}</td><td class="num" data-l="kg">{{ s.kg|num }}</td>
         <td class="small" data-l="Known">{{ s.known }} / {{ s.rows|length }}{% if s.missing %} <span class="pill pv-src none">{{ s.missing|length }} missing</span>{% endif %}</td>
         <td class="small" data-l="Packed">{% if s.packed %}{{ s.packed.count }} boxes · {{ s.packed.cbm|num(2) }} m³ · {{ s.packed.kg|num }} kg{% else %}<span class="muted">—</span>{% endif %}</td></tr>{% endfor %}</tbody>
