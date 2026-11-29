@@ -803,13 +803,13 @@
     var rate = parseFloat(bar.dataset.rate) || 1, usdOnly = !!bar.dataset.usdOnly;
     function f2(x) { return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     // as the page shows amounts: in yuan with the dollars beside it, or in dollars only when the project is shown in USD
-    function money(x, sep) { return usdOnly ? '$' + f2(x / rate) : '¥' + f2(x) + sep + '$' + f2(x / rate); }
+    function money(x, sep) { return usdOnly ? '$' + f2(x / rate) + sep + '¥' + f2(x) : '¥' + f2(x) + sep + '$' + f2(x / rate); }  // both: the project's first
     ins.forEach(function (i) {
       var c = i.value !== i.defaultValue, price = parseFloat(i.dataset.price) || 0, row = i.closest('tr'), nw = row && row.querySelector('.od-new');
       i.classList.toggle('changed', c); if (c) n++;
       var now = (parseFloat(i.value) || 0) * price;
       if (c && i.value.trim() !== '') total += now - (parseFloat(i.defaultValue) || 0) * price;
-      if (nw) { nw.hidden = !(c && i.value.trim() !== ''); nw.textContent = 'now ' + (usdOnly ? money(now) : '¥' + f2(now)); if (!usdOnly) { var u = document.createElement('span'); u.className = 'usd'; u.textContent = '$' + f2(now / rate); nw.appendChild(u); } }      // below what the rooms need: confirming would mark every room Ordered; offer to keep the rest for later instead
+      if (nw) { nw.hidden = !(c && i.value.trim() !== ''); nw.textContent = 'now ' + (usdOnly ? '$' + f2(now / rate) : '¥' + f2(now)); var u = document.createElement('span'); u.className = 'usd'; u.textContent = usdOnly ? '¥' + f2(now) : '$' + f2(now / rate); nw.appendChild(u); }      // below what the rooms need: confirming would mark every room Ordered; offer to keep the rest for later instead
       var lf = row && row.querySelector('.od-later-f');
       if (lf && c) {
         var need = parseFloat(lf.dataset.need) || 0, v = parseFloat(i.value), under = i.value.trim() !== '' && v >= 0 && v < need - 0.0005;
