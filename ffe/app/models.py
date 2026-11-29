@@ -694,7 +694,9 @@ class Order(Base):
     # loaded on demand (one order's page); lists of orders read both through buying.Ledger, which works them out from the
     # room lines and the project's payments without a query per order
     purchases: Mapped[list["Purchase"]] = relationship(back_populates="order", order_by="Purchase.id")
-    payments: Mapped[list["Payment"]] = relationship(back_populates="order", order_by="Payment.paid_on")
+    payments: Mapped[list["Payment"]] = relationship(back_populates="order", order_by="Payment.paid_on")  # legacy link, see Payment.order_id
+    # its shares of payments: read on its own page (one query); lists of orders read the money through buying.Ledger
+    allocations: Mapped[list["PaymentAllocation"]] = relationship(back_populates="order", cascade="all, delete-orphan")
 
     @property
     def confirmed(self) -> bool:
@@ -712,10 +714,36 @@ class Payment(Base):
     reference: Mapped[str] = mapped_column(String(120), default="")
     note: Mapped[str] = mapped_column(String(255), default="")
     receipt_key: Mapped[str] = mapped_column(String(255), default="")
-    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)  # the order it pays (None = to the supplier in general)
+    # Before allocations the order a payment paid; now only kept in step with them (the order when it pays exactly one, else
+    # None) for older code and a way back. The money of an order is its allocations (PaymentAllocation), never this.
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
     project: Mapped["Project"] = relationship(back_populates="payments")
     supplier: Mapped["Supplier | None"] = relationship(lazy="joined")
     order: Mapped["Order | None"] = relationship(back_populates="payments")
+    allocations: Mapped[list["PaymentAllocation"]] = relationship(back_populates="payment", cascade="all, delete-orphan", lazy="selectin",
+                                                                 order_by="PaymentAllocation.id")
+
+    @property
+    def allocated(self) -> float:
+        return round(sum(a.amount or 0 for a in self.allocations), 2)
+
+    @property
+    def credit(self) -> float:
+        """What is not allocated to an order yet: credit on the supplier's account."""
+        return round(max(0.0, (self.amount or 0) - self.allocated), 2)
+
+
+class PaymentAllocation(Base):
+    """The share of a payment (one transfer to a supplier, one receipt) that pays one of that supplier's orders, in CNY. A
+    payment's allocations add up to its amount at most; the rest is credit on the supplier's account (Payment.credit).
+    Order money (paid, balance, Paid status) is read from these (buying.Ledger)."""
+    __tablename__ = "payment_allocations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id", ondelete="CASCADE"), index=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[float] = mapped_column(Float, default=0.0)  # CNY
+    payment: Mapped["Payment"] = relationship(back_populates="allocations")
+    order: Mapped["Order"] = relationship(back_populates="allocations")  # in the session already when the project's orders are loaded
 
 
 class Carton(Base):

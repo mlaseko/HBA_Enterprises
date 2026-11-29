@@ -2125,3 +2125,10 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .od-later-picks .od-pick{flex:none;display:flex;align-items:center}.od-later-picks .od-pick input{width:18px;height:18px;margin:0}
 .od-later-acts{gap:8px;flex-wrap:wrap;margin-top:10px}.od-later-acts .od-st{font-weight:500;opacity:.75;font-size:.75rem;margin-left:2px}
 .pay-total td{border-top:2px solid var(--line);background:var(--surface-2,#f7f7f8)}
+/* payments shared between orders (templates/_alloc.html, payment_allocate.html) */
+.al-box{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.al-box[hidden],.al-tbl[hidden],.al-none[hidden],.al-split[hidden]{display:none!important}
+.al-h{font-size:1rem;margin:0 0 8px}.al-in input{width:130px;text-align:right}.al-fill{margin-top:3px;white-space:nowrap}
+.al-foot{gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}.al-sum.ok{color:var(--sage,#2f7a4f)}.al-sum.red{color:var(--red,#b42318);font-weight:600}
+.pay-for{min-width:120px}.pay-al{margin:1px 2px 1px 0}.pay-credit{background:#FFF4D6;color:#8A5A00}
+.pay-head{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}.pay-head .l{display:block;font-size:12px;color:var(--muted)}
+.od-pay-of{white-space:normal;max-width:240px;margin-left:auto}

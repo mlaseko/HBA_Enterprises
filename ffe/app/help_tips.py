@@ -303,9 +303,10 @@ TIPS = {
     "payments": dict(
         title="Payments", anchor="purchasing",
         what="What is paid and what is still owed, order by order and shop by shop. Payments are recorded on their order.",
-        steps=["<b>To pay, order by order</b> lists every confirmed order with money due. Press <b>Record a payment</b>: the order opens at its form; <b>Fill in</b> puts in what is due, in yuan or dollars.",
+        steps=["One transfer for several orders of a shop? <b>Record a payment</b> at the bottom: the supplier, the amount and its currency, the receipt once, then share it between the supplier's orders (type the amounts, or <b>Deposit</b> / <b>Balance</b> / <b>Split oldest first</b>). What you do not allocate stays as <b>credit</b> with the supplier.",
+               "<b>To pay, order by order</b> lists every confirmed order with money due. Press <b>Record a payment</b>: the order opens at its form; <b>Fill in</b> puts in what is due, in yuan or dollars.",
                "<b>By supplier</b> shows what was bought, what is on orders, paid and still to pay; <b>All payments</b> every payment with its order and receipt.",
-               "A payment to a shop on no order (before orders existed, say) goes in <b>Record a payment here</b>, folded at the bottom."],
+               "<b>Allocate</b> on a payment changes how it is shared between the orders, or gives its credit to an order later."],
         tips=["Every amount in the three tables shows both currencies: the project's first, the other in grey under it (the yuan is the amount as stored, not converted back). A Total row sums each table.",
               "On orders = the confirmed orders' totals. To pay = on orders − paid. Drafts count once they are confirmed.",
               "An order paid in full makes its rooms Paid."]),
@@ -325,6 +326,13 @@ TIPS = {
                "Codes not in the list or notes such as 'x2' go in the box beside it.",
                "Set the day it reached the warehouse while it is not on a shipment, and press <b>Save</b>."],
         tips=["An item that is no longer in this box goes back to the status its order gives it."]),
+    "payment_allocate": dict(
+        title="Allocate a payment", anchor="purchasing",
+        what="How one payment (one transfer, one receipt) is shared between its supplier's orders.",
+        steps=["Type how much of the payment goes to each order, or press <b>Deposit</b> / <b>Balance</b> under a box, or <b>Split oldest first</b>.",
+               "The line beside the button says what is allocated and what stays as credit with the supplier.",
+               "<b>Save the allocation</b>: each order's paid amount, balance and Paid status follow."],
+        tips=["It never allocates more than the payment. An empty box gives that order nothing."]),
     "volume_preview": dict(
         title="A shop's packing details", anchor="packing",
         what="The box size and weight the shop gave for each product on the order, checked before they are saved.",
@@ -415,7 +423,7 @@ TEMPLATE_KEYS = {
     "suppliers/list.html": "suppliers", "suppliers/detail.html": "supplier", "payments.html": "payments", "cartons.html": "cartons",
     "import.html": "import", "settings.html": "settings", "clip.html": "clip", "share/supplier.html": "share_supplier", "plan/match.html": "plan_match",
     "share/client.html": "share_client", "buying/list.html": "buying", "buying/product.html": "buying_product", "buying/schedule.html": "buying_schedule",
-    "buying/orders.html": "orders", "buying/order.html": "order", "buying/packing_preview.html": "packing_preview", "buying/volume_preview.html": "volume_preview", "buying/tracker.html": "tracker", "buying/budget.html": "budget",
+    "buying/orders.html": "orders", "buying/order.html": "order", "buying/packing_preview.html": "packing_preview", "buying/volume_preview.html": "volume_preview", "payment_allocate.html": "payment_allocate", "buying/tracker.html": "tracker", "buying/budget.html": "budget",
     "buying/quotations.html": "quotations", "buying/quotation_compare.html": "quotation_compare", "buying/quotation_preview.html": "quotation_preview", "buying/quotation_working.html": "quotation_working", "buying/quotation.html": "quotation",
     "carton.html": "carton", "shipping/list.html": "shipments", "shipping/shipment.html": "shipment", "lists.html": "lists",
 }

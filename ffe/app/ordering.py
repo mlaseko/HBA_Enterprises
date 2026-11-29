@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from . import buying, lists
 from .common import fmt_cur
-from .models import Item, Order, Payment, Project, Purchase, Supplier
+from .models import Item, Order, Payment, PaymentAllocation, Project, Purchase, Supplier
 
 STAGES = ["Draft", "Deposit due", "Balance due", "Paid"]
 STAGE_HELP = {"Draft": "not confirmed with the shop yet", "Deposit due": "confirmed, the deposit still to pay",
@@ -176,7 +176,7 @@ def tidy_drafts(db: Session, p: Project, keep: set[int] | None = None) -> int:
     """Drafts with no purchases left, nothing typed on them (ready date, shop's reference, notes) and no payments go."""
     db.flush()
     used = {i for (i,) in db.query(Purchase.order_id).filter(Purchase.project_id == p.id, Purchase.order_id.isnot(None))}
-    paid = {i for (i,) in db.query(Payment.order_id).filter(Payment.project_id == p.id, Payment.order_id.isnot(None))}
+    paid = {i for (i,) in db.query(PaymentAllocation.order_id).join(Payment, Payment.id == PaymentAllocation.payment_id).filter(Payment.project_id == p.id)}
     gone = 0
     for o in db.query(Order).filter(Order.project_id == p.id, Order.confirmed_on.is_(None)).all():
         if o.id in used or o.id in paid or o.id in (keep or set()) or o.ready_date or (o.supplier_ref or "").strip() or (o.notes or "").strip():
@@ -533,6 +533,8 @@ def delete(db: Session, o: Order) -> int:
         buying.remove_purchase(db, o.project, pu)
     for pay in list(o.payments):
         pay.order, pay.order_id = None, None
+    for a in list(o.allocations):  # its share of each payment goes back to the supplier's credit
+        a.payment.allocations.remove(a)
     db.flush()
     db.delete(o)
     db.flush()
@@ -555,22 +557,102 @@ def release(db: Session, p: Project, purchases: list[Purchase]) -> int:
 
 
 def claim(db: Session, p: Project, o: Order, ids: set[int]) -> int:
-    """Payments to the order's shop on this project that are on no order (made before orders existed, or to the shop in
-    general) count toward this order: those whose ids are given. Returns how many."""
+    """Credit on the order's shop's account (payments, or what is left of them, on no order) counts toward this order: the
+    whole credit of each payment whose id is given goes to it. Returns how many payments gave some."""
     n = 0
     for pay in p.payments:
-        if pay.id in ids and pay.order_id is None and o.supplier_id is not None and pay.supplier_id == o.supplier_id:
-            pay.order, pay.order_id = o, o.id
+        if pay.id in ids and o.supplier_id is not None and pay.supplier_id == o.supplier_id and pay.credit > 0.005:
+            add_allocation(pay, o, pay.credit)
             n += 1
     db.flush()
     return n
 
 
 def loose_payments(p: Project, o: Order) -> list[Payment]:
-    """The project's payments to the order's shop that are on no order, oldest first."""
+    """The project's payments to the order's shop with credit left (not all allocated to orders), oldest first."""
     if o.supplier_id is None:
         return []
-    return sorted((pay for pay in p.payments if pay.order_id is None and pay.supplier_id == o.supplier_id), key=lambda x: (x.paid_on, x.id))
+    return sorted((pay for pay in p.payments if pay.supplier_id == o.supplier_id and pay.credit > 0.005), key=lambda x: (x.paid_on, x.id))
+
+
+# ---- payments and their allocations ----------------------------------------------------------------------------------------
+def sync_legacy(pay: Payment) -> None:
+    """Payment.order_id follows the allocations: the order when the payment pays exactly one, else None."""
+    orders = {a.order_id or (a.order.id if a.order is not None else None) for a in pay.allocations}
+    one = next(iter(orders)) if len(orders) == 1 else None
+    pay.order_id = one
+    if one is None:
+        pay.order = None
+
+
+def add_allocation(pay: Payment, o: Order, amount: float) -> None:
+    """amount (CNY) of the payment more toward the order (added to its share when it has one)."""
+    amount = round(amount, 2)
+    if amount <= 0:
+        return
+    for a in pay.allocations:
+        if a.order_id == o.id or a.order is o:
+            a.amount = round((a.amount or 0) + amount, 2)
+            break
+    else:
+        pay.allocations.append(PaymentAllocation(order=o, order_id=o.id, amount=amount))
+    sync_legacy(pay)
+
+
+def allocate_payment(db: Session, p: Project, pay: Payment, shares: dict[int, float]) -> str:
+    """The payment's allocations become shares ({order id: CNY}, 0 = none): only orders of this project and of the
+    payment's supplier, never more than the payment in all. Returns why not ('' when done)."""
+    orders = {o.id: o for o in p.orders}
+    clean = {}
+    for oid, amt in shares.items():
+        amt = round(float(amt or 0), 2)
+        if amt < 0:
+            return "An amount cannot be negative."
+        if amt == 0:
+            continue
+        o = orders.get(oid)
+        if o is None or (pay.supplier_id and o.supplier_id != pay.supplier_id):
+            return "Allocate only to this supplier's orders."
+        clean[oid] = amt
+    total = round(sum(clean.values()), 2)
+    if total > (pay.amount or 0) + 0.005:
+        return f"The allocations add up to ¥{total:,.2f}, more than the payment of ¥{pay.amount:,.2f}."
+    for a in list(pay.allocations):
+        pay.allocations.remove(a)
+    db.flush()
+    for oid, amt in clean.items():
+        pay.allocations.append(PaymentAllocation(order=orders[oid], order_id=oid, amount=amt))
+    sync_legacy(pay)
+    db.flush()
+    return ""
+
+
+def supplier_orders(p: Project, led: "buying.Ledger", supplier_id: int | None) -> list["OrderView"]:
+    """The supplier's orders a payment can go to on this project: confirmed first, oldest first, then drafts."""
+    ovs = [OrderView(o, led) for o in led.orders if supplier_id and o.supplier_id == supplier_id]
+    return sorted(ovs, key=lambda ov: (not ov.o.confirmed, ov.o.number))
+
+
+def allocations_upgrade(db: Session) -> int:
+    """Once (SchemaMark "payments.alloc.v1"): every payment recorded on an order before allocations existed gets one
+    allocation of its whole amount to that order, so no order's money changes."""
+    from sqlalchemy.exc import IntegrityError
+    from .models import SchemaMark
+    if db.get(SchemaMark, "payments.alloc.v1") is not None:
+        return 0
+    try:
+        db.add(SchemaMark(key="payments.alloc.v1"))
+        db.flush()
+        n = 0
+        for pay in db.query(Payment).filter(Payment.order_id.isnot(None)).all():
+            if not pay.allocations and pay.order is not None:
+                pay.allocations.append(PaymentAllocation(order=pay.order, order_id=pay.order_id, amount=round(pay.amount or 0, 2)))
+                n += 1
+        db.commit()
+        return n
+    except IntegrityError:
+        db.rollback()
+        return 0
 
 
 PAY_CURRENCIES = ("CNY", "USD")
@@ -586,7 +668,7 @@ def pay_context(o: Order, ov: "OrderView") -> dict:
     so far, deposit, what is left, and the payments already on it [CNY, date]."""
     return dict(ref=ov.ref, total=round(ov.total, 2), paid=round(ov.paid, 2), deposit=round(ov.deposit, 2),
                 left=round(max(ov.total - ov.paid, 0.0), 2),
-                pays=[[round(x.amount or 0, 2), x.paid_on.isoformat() if x.paid_on else ""] for x in o.payments])
+                pays=[[round(a.amount or 0, 2), a.payment.paid_on.isoformat() if a.payment.paid_on else ""] for a in o.allocations])
 
 
 def payment_warnings(p: Project, ctx: dict | None, cny: float, typed: float, currency: str, paid_on: date) -> list[str]:
@@ -628,9 +710,11 @@ def payment_warnings(p: Project, ctx: dict | None, cny: float, typed: float, cur
 
 def record_payment(db: Session, p: Project, o: Order, amount: float, kind: str, paid_on: date, reference: str = "", note: str = "",
                    receipt_key: str = "") -> Payment:
+    """A payment of the whole amount to this one order (the order page's form)."""
     pay = Payment(project_id=p.id, supplier_id=o.supplier_id, order_id=o.id, amount=round(amount, 2), kind=kind, paid_on=paid_on,
                   reference=reference.strip()[:120], note=note.strip()[:255], receipt_key=receipt_key)
     db.add(pay)
+    pay.allocations.append(PaymentAllocation(order=o, order_id=o.id, amount=round(amount, 2)))
     db.flush()
     return pay
 

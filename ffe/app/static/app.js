@@ -890,8 +890,10 @@
       e.preventDefault();
       var typed = parseFloat(amt.value) || 0, currency = cur();
       if (!currency) { appAlert('Choose the currency it was paid in: yuan (¥ CNY) or dollars ($ USD). The shop\'s receipt says it.', { title: 'Which currency?' }); return; }
+      if (form._allocCheck && !form._allocCheck()) return;
       var c = cny(), x = ctx(), kind = (form.querySelector('[name=kind]') || {}).value || 'payment';
-      var w = warnings(c, typed, currency);
+      var w = warnings(c, typed, currency).concat(form._allocWarnings ? form._allocWarnings(c, currency) : []);
+      if (form._allocSays) x = { ref: form._allocSays() };
       var q = 'Record ¥' + f2(c) + ' ($' + f2(c / rate) + ') as ' + kind.toLowerCase() + (x ? ' on ' + x.ref : '') + '? ' +
         (w.length ? 'Check first: ' + w.join(' ') : 'Paid in ' + (currency === 'USD' ? 'dollars' : 'yuan') + '. It counts as paid from now.');
       appConfirm(q, { ok: w.length ? 'Record it anyway' : 'Record payment' }).then(function (yes) {
@@ -902,5 +904,94 @@
       });
     });
     show();
+  });
+})();
+
+// Allocating a payment between the supplier's orders (form[data-alloc]: the Payments page's record form, the Allocate page;
+// templates/_alloc.html): the chosen supplier's rows show (the others' boxes are disabled so they do not post), Deposit /
+// Balance fill a box, "Split oldest first" fills them in order until the payment runs out, a live line says what is allocated
+// and what stays as credit, and posting more than the payment is refused. On the record form the boxes are in the currency
+// paid (the radios); its data-pay submit asks the questions of each order allocated (_allocWarnings) and of a payment of the
+// same amount to the supplier within a week.
+(function () {
+  function f2(x) { return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  document.querySelectorAll('form[data-alloc]').forEach(function (form) {
+    var box = form.querySelector('.al-box'); if (!box) return;
+    var rate = parseFloat(form.dataset.rate) || 1, sel = form.querySelector('select[name=supplier_id]');
+    var amt = form.querySelector('[name=amount]'), sum = box.querySelector('.al-sum'), none = box.querySelector('.al-none');
+    function cur() { if (form.dataset.cur) return form.dataset.cur; var r = form.querySelector('[name=currency]:checked'); return r ? r.value : 'CNY'; }
+    function sym() { return cur() === 'USD' ? '$' : '¥'; }
+    function total() { return amt ? (parseFloat(amt.value) || 0) : (parseFloat(form.dataset.amount) || 0); }  // in the boxes' currency
+    function conv(cny) { return cur() === 'USD' ? Math.round(cny / rate * 100) / 100 : Math.round(cny * 100) / 100; }
+    function toCny(v) { return cur() === 'USD' ? Math.round(v * rate * 100) / 100 : v; }
+    function rows() { return Array.prototype.filter.call(box.querySelectorAll('tr.al-row'), function (r) { return !r.hidden; }); }
+    function sup() {
+      var all = box.querySelectorAll('tr.al-row'), n = 0;
+      all.forEach(function (r) {
+        var show = !sel || r.dataset.sup === sel.value;
+        r.hidden = !show; r.querySelector('input').disabled = !show; if (show) n++;
+      });
+      if (sel) box.hidden = !sel.value;
+      if (none) none.hidden = n > 0;
+      var t = box.querySelector('.al-tbl'); if (t) t.hidden = n === 0;
+      var f = box.querySelector('.al-foot .al-split'); if (f) f.hidden = n === 0;
+      show();
+    }
+    function allocated() { return rows().reduce(function (a, r) { return a + (parseFloat(r.querySelector('input').value) || 0); }, 0); }
+    function show() {
+      if (!sum) return;
+      var a = Math.round(allocated() * 100) / 100, t = total(), left = Math.round((t - a) * 100) / 100;
+      var cu = box.querySelector('.al-cur'); if (cu && amt) cu.textContent = '(in ' + (cur() === 'USD' ? 'dollars' : 'yuan') + ')';
+      if (!t) { sum.textContent = a ? 'Allocated ' + sym() + f2(a) + ': type the amount paid above.' : 'Leave a box empty for nothing to that order.'; sum.className = 'small al-sum'; return; }
+      if (left < -0.005) { sum.textContent = 'Allocated ' + sym() + f2(a) + ', ' + sym() + f2(-left) + ' more than the payment of ' + sym() + f2(t) + '.'; sum.className = 'small al-sum red'; return; }
+      sum.textContent = 'Allocated ' + sym() + f2(a) + ' of ' + sym() + f2(t) + (left > 0.005 ? ' · ' + sym() + f2(left) + ' stays as credit with the supplier' : ' · all of it');
+      sum.className = 'small al-sum' + (left > 0.005 ? '' : ' ok');
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cny]');
+      if (b) { var inp = b.closest('tr').querySelector('input'); var v = conv(parseFloat(b.dataset.cny) || 0); inp.value = v ? v.toFixed(2) : ''; show(); return; }
+      if (e.target.closest('.al-split')) {
+        var left = total();
+        rows().forEach(function (r) {
+          var need = conv(parseFloat(r.dataset.left) || 0), give = Math.max(0, Math.min(need, left));
+          r.querySelector('input').value = give > 0.005 ? give.toFixed(2) : '';
+          left = Math.round((left - give) * 100) / 100;
+        });
+        show();
+      }
+    });
+    box.addEventListener('input', show);
+    if (amt) amt.addEventListener('input', show);
+    form.querySelectorAll('[name=currency]').forEach(function (r) { r.addEventListener('change', show); });
+    if (sel) sel.addEventListener('change', sup);
+    form._allocCheck = function () {
+      if (allocated() > total() + 0.005) { appAlert('The amounts given to the orders add up to more than the payment. Lower them, or type the full amount paid.', { title: 'More than the payment' }); return false; }
+      return true;
+    };
+    form._allocSays = function () {
+      var refs = rows().filter(function (r) { return (parseFloat(r.querySelector('input').value) || 0) > 0; }).map(function (r) { return r.querySelector('b').textContent; });
+      var left = Math.round((total() - allocated()) * 100) / 100;
+      return (refs.length ? refs.join(', ') : 'no order') + (left > 0.005 ? ' (' + sym() + f2(left) + ' as credit)' : '');
+    };
+    form._allocWarnings = function (cnyTotal, currency) {
+      var out = [], day = (form.querySelector('[name=paid_on]') || {}).value || '';
+      function both(v) { return '¥' + f2(v) + ' ($' + f2(v / rate) + ')'; }
+      try {
+        var rec = JSON.parse(form.dataset.recent || '{}')[sel ? sel.value : ''] || [];
+        for (var i = 0; i < rec.length; i++) {
+          var a = rec[i][0], on = rec[i][1], days = (on && day) ? Math.abs((new Date(on) - new Date(day)) / 864e5) : 0;
+          if (Math.abs(a - cnyTotal) <= Math.max(1, 0.01 * cnyTotal) && days <= 7) { out.push(both(a) + ' was already paid to this supplier' + (on ? ' on ' + on : '') + ': is this the same payment?'); break; }
+        }
+      } catch (e) { /* no list */ }
+      rows().forEach(function (r) {
+        var v = parseFloat(r.querySelector('input').value) || 0; if (!v) return;
+        var x; try { x = JSON.parse(r.dataset.ctx); } catch (e) { return; }
+        var c = toCny(v), over = Math.round(((x.paid || 0) + c - (x.total || 0)) * 100) / 100;
+        if (x.total && over > 1) out.push('With it ' + x.ref + ' would be paid ' + both((x.paid || 0) + c) + ', ' + both(over) + ' more than its total of ' + both(x.total) + '.');
+      });
+      return out;
+    };
+    if (!form.hasAttribute('data-pay')) form.addEventListener('submit', function (e) { if (!form._allocCheck()) e.preventDefault(); });
+    sup();
   });
 })();
