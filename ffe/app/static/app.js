@@ -911,7 +911,7 @@
 // templates/_alloc.html): the chosen supplier's rows show (the others' boxes are disabled so they do not post), Deposit /
 // Balance fill a box (their labels carry the amount), the boxes fill themselves (suggest(): the deposits still due first,
 // oldest confirmed order first, then the balances; a box typed in or set by a button is the designer's and keeps its amount
-// while the rest flows around it; drafts only by hand; on the Allocate page only when Fill automatically is pressed, which
+// while the rest flows around it; a payment of type Deposit fills only the deposits, the rest is credit; drafts only by hand; on the Allocate page only when Fill automatically is pressed, which
 // starts again everywhere), a live line says what is allocated
 // and what stays as credit, and posting more than the payment is refused. On the record form the boxes are in the currency
 // paid (the radios); its data-pay submit asks the questions of each order allocated (_allocWarnings) and of a payment of the
@@ -946,7 +946,8 @@
       var money = Math.round((total() - rows().filter(function (r) { return r.dataset.hand; }).reduce(function (a, r) { return a + (parseFloat(r.querySelector('input').value) || 0); }, 0)) * 100) / 100;
       var auto = rows().filter(function (r) { return !r.dataset.hand; }), give = new Map();
       auto.forEach(function (r) { give.set(r, 0); });
-      ['dep', 'left'].forEach(function (k) {
+      var kindEl = form.querySelector('[name=kind]'), kind = kindEl ? kindEl.value : (form.dataset.kind || '');
+      (kind === 'Deposit' ? ['dep'] : ['dep', 'left']).forEach(function (k) {  // a deposit pays deposits; the rest stays credit
         auto.forEach(function (r) {
           if (r.hasAttribute('data-draft')) return;
           var cap = conv(parseFloat(r.dataset[k]) || 0) - give.get(r), g = Math.max(0, Math.min(cap, money));
@@ -957,6 +958,7 @@
     }
     function labels() {
       box.querySelectorAll('[data-word]').forEach(function (b) { b.textContent = b.dataset.word + ' ' + sym() + f2(conv(parseFloat(b.dataset.cny) || 0)); });
+      box.querySelectorAll('[data-amt]').forEach(function (s) { s.textContent = sym() + f2(conv(parseFloat(s.dataset.amt) || 0)); });  // in the boxes' currency
     }
     function refresh() { if (autoOn) suggest(); labels(); show(); }
     function show() {
@@ -985,6 +987,7 @@
       refresh();
     });
     if (amt) amt.addEventListener('input', refresh);
+    var kindSel = form.querySelector('select[name=kind]'); if (kindSel) kindSel.addEventListener('change', refresh);
     form.querySelectorAll('[name=currency]').forEach(function (r) { r.addEventListener('change', function () {
       rows().forEach(function (x) { delete x.dataset.hand; }); refresh();  // amounts typed in the other currency no longer hold
     }); });

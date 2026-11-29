@@ -304,7 +304,7 @@ TIPS = {
     "payments": dict(
         title="Payments", anchor="purchasing",
         what="What is paid to each supplier and what is still owed on its orders. One transfer is one payment, shared between the supplier's orders.",
-        steps=["<b>Record a payment</b> (top right, or on a supplier's card) opens its own page: the supplier, the amount and its currency, the receipt once, then share it between the supplier's orders: the boxes fill themselves (deposits due first, then balances, oldest order first) and you change any amount. What you do not allocate stays as <b>credit</b> with the supplier.",
+        steps=["<b>Record a payment</b> (top right, or on a supplier's card) opens its own page: the supplier, the amount and its currency, the receipt once, then share it between the supplier's orders: the boxes fill themselves (the deposits still due, oldest order first; with Type Balance the balances after them) and you change any amount. What you do not allocate stays as <b>credit</b> with the supplier.",
                "<b>By supplier</b> (the first tab) has one card per supplier: on orders, paid, credit and to pay always in view. Open a card for its orders and its payments.",
                "<b>To pay, by order</b> lists every confirmed order with money due; the order number opens the order. <b>All payments</b> lists every payment with the orders it paid and its receipt.",
                "<b>Allocate</b> on a payment changes how it is shared between the orders, or gives its credit to an order later."],
@@ -317,7 +317,7 @@ TIPS = {
         what="One transfer to a supplier, with its receipt, shared between that supplier's orders.",
         steps=["Choose the <b>supplier</b> you paid: its orders appear below, each with what is still to pay.",
                "Type the <b>amount</b> and choose the currency it was paid in (yuan or dollars); add the type, reference and receipt photo.",
-               "Share it: the boxes fill themselves as you type the amount, the deposits still due first (oldest order first), then the balances. Type any other amount in a box and the rest flows to the other orders; <b>Deposit</b> / <b>Balance</b> / <b>None</b> under a box set it at once, <b>Fill automatically</b> starts again. A box left empty gives nothing to that order.",
+               "Share it: the boxes fill themselves as you type the amount: the deposits still due, oldest order first (each row says the deposit, what is paid and what is to go). With Type <b>Deposit</b> that is all and the rest stays credit; with <b>Balance</b> the balances come next. Type any other amount in a box and the rest flows to the other orders; <b>Deposit</b> / <b>Balance</b> / <b>None</b> under a box set it at once, <b>Fill automatically</b> starts again. A box left empty gives nothing to that order.",
                "<b>Record payment</b>. What is not shared stays as credit with the supplier, to allocate later from <b>All payments</b>."],
         tips=["Tap an order number to see the order in a window on top: its products, what is paid and still to pay, its payments. Close it and the form is as you left it.",
               "The same amount to the same supplier within a week asks first, in case it is recorded twice."]),
