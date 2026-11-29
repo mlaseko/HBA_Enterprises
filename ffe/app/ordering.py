@@ -41,6 +41,12 @@ def ref(o: Order) -> str:
     return f"{initials(o.project.name if o.project is not None else '')}-{o.number:03d}"
 
 
+def label(o: Order) -> str:
+    """The number with the designer's description when there is one: "KH-026 · Tiles"."""
+    t = (getattr(o, "title", "") or "").strip()
+    return f"{ref(o)} · {t}" if t else ref(o)
+
+
 def deposit_from_terms(terms: str) -> float | None:
     """The deposit share in a supplier's payment terms: "30% deposit, 70% before loading" → 30, "Full payment on order" → 100."""
     t = terms or ""
@@ -727,6 +733,8 @@ class OrderView:
     def __init__(self, o: Order, led: buying.Ledger, today: date | None = None):
         today = today or date.today()
         self.o, self.ref = o, ref(o)
+        self.title = (o.title or "").strip()
+        self.label = label(o)
         self.lines = list(led.by_order.get(o.id, []))
         self.total = led.total.get(o.id, 0.0)
         self.paid = led.paid.get(o.id, 0.0)
@@ -835,7 +843,7 @@ def wechat_text(ov: OrderView, p: Project, studio) -> str:
     """The order as a message to paste into WeChat: English with the Chinese for each heading, one block per product with
     its quantity, price and rooms, then the money, the ready date, the terms and where to deliver."""
     o = ov.o
-    out = [f"Purchase order 采购订单 {ov.ref}", " · ".join(x for x in ((studio.studio_name if studio is not None else ""), p.name) if x),
+    out = [f"Purchase order 采购订单 {ov.label}", " · ".join(x for x in ((studio.studio_name if studio is not None else ""), p.name) if x),
            f"Date 日期: {(o.confirmed_on or date.today()).strftime('%d %b %Y')}"]
     if o.supplier_ref:
         out.append(f"Your ref 贵方单号: {o.supplier_ref}")

@@ -59,7 +59,7 @@
     <tbody>
     {% for ov in ovs %}
     <tr>
-      <td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}">{{ ov.ref }}</a>{% if ov.o.confirmed_on %}<div class="small muted">{{ ov.o.confirmed_on.strftime('%d %b %Y') }}</div>{% endif %}</td>
+      <td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}">{{ ov.ref }}</a>{% if ov.title %} <span class="od-desc">{{ ov.title }}</span>{% endif %}{% if ov.o.confirmed_on %}<div class="small muted">{{ ov.o.confirmed_on.strftime('%d %b %Y') }}</div>{% endif %}</td>
       <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
       <td class="num">{{ ov.total|cur }}</td><td class="num">{{ ov.paid|cur }}</td><td class="num b">{{ ([ov.balance, 0]|max)|cur }}</td>
       <td class="small nowrap{{ ' bu-late' if ov.late }}">{{ ov.o.ready_date.strftime('%d %b') if ov.o.ready_date else '—' }}{% if ov.ready_text %}<div class="muted">{{ ov.ready_text }}</div>{% endif %}</td>

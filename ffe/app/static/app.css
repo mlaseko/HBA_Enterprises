@@ -2144,3 +2144,24 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .ps-total{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-right:46px}
 .ps-sp{visibility:hidden}
 @media(max-width:700px){.ps-figs{gap:6px 14px}.ps-figs>span{min-width:0;flex:1 1 40%}.ps-rec{width:100%;justify-content:center}.ps-sp{display:none}.ps-total{padding-right:20px}}
+/* an order's description after its number ("KH-026 · Tiles") */
+.od-desc{color:var(--muted);font-weight:500}
+.od-ref-desc{display:block;font-size:.9rem;font-weight:600;color:var(--muted);margin-top:1px}
+.od-h-desc{font-weight:600}
+.od-titlef{margin:2px 0 6px}.od-titlef>summary{cursor:pointer;color:var(--accent);list-style:none;display:inline}
+.od-titlef>summary::-webkit-details-marker{display:none}
+.od-titlef-f{gap:8px;margin-top:6px;flex-wrap:nowrap}.od-titlef-f .in{max-width:320px}
+/* the order's quick view (buying/_order_quick.html) in the .qv box: wider than an item's */
+.modal.qv .panel:has(.qv-order){width:min(900px,100%)}
+.qo-money{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 8px}
+.qo-money>div{background:var(--bg);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column}
+.qo-money .l{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.qo-money .due b{color:var(--accent)}
+.qo-h{font-size:.95rem;margin:14px 0 6px}
+.qo-tbl td.pic img{width:40px;height:40px;object-fit:cover;border-radius:6px;display:block}
+.qo-tbl td.pic{width:48px}
+@media(max-width:700px){.qo-money{grid-template-columns:repeat(2,1fr)}}
+/* the payment split: what each order still needs, and the amounts the form filled in by itself */
+.al-due{margin-top:2px;color:var(--ink-2,var(--ink))}.al-due b{font-weight:600}
+.al-in input.al-auto{background:var(--accent-soft,#fbf1ec);border-color:var(--accent-2,#e7c3b4)}
+.al-due .usd{display:inline;margin-left:4px}

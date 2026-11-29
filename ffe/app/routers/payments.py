@@ -20,8 +20,9 @@ def _sup_orders(p: Project, led) -> dict:
             continue
         ctx = ordering.pay_context(ov.o, ov)
         out.setdefault(str(ov.o.supplier_id), []).append(dict(
-            id=ov.o.id, ref=ov.ref, stage=ov.stage, draft=not ov.o.confirmed, number=ov.o.number, total=round(ov.total, 2),
-            paid=round(ov.paid, 2), left=round(max(ov.balance, 0.0), 2), dep=round(ov.deposit_left, 2), ctx=ctx))
+            id=ov.o.id, ref=ov.label, stage=ov.stage, draft=not ov.o.confirmed, number=ov.o.number, total=round(ov.total, 2),
+            paid=round(ov.paid, 2), left=round(max(ov.balance, 0.0), 2), dep=round(ov.deposit_left, 2), ctx=ctx,
+            pct=ov.o.deposit_pct or 0))
     for rows in out.values():
         rows.sort(key=lambda r: (r["draft"], r["number"]))
     return out
@@ -55,7 +56,7 @@ def payments(request: Request, p: Project = Depends(get_project), db: Session = 
         if not c["r"].get("credit"):
             c["r"]["credit"] = round(sum(x.credit for x in c["pays"]), 2)
     return render(request, "payments.html", p=p, s=s, pays=pays, ovs=ovs, cards=cards, tab=tab,
-                  refs={ov.o.id: ov.ref for ov in ovs}, ORDER_COLORS=ordering.STAGE_COLORS, ok=ok[:300], err=err[:400])
+                  refs={ov.o.id: ov.label for ov in ovs}, ORDER_COLORS=ordering.STAGE_COLORS, ok=ok[:300], err=err[:400])
 
 
 @router.get("/p/{project_id}/payments/new")

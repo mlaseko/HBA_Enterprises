@@ -4,8 +4,8 @@ for WeChat. Every change ends with buying.settle, so the room lines' statuses fo
 from datetime import date
 from urllib.parse import quote as urlquote
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from .. import buying as bz
@@ -97,6 +97,20 @@ async def release_ready(request: Request, p: Project = Depends(get_project), db:
     return _to(p, ok=f"{n} room line{'s have' if n != 1 else ' has'} no shop again (To buy): order {'them' if n != 1 else 'it'} from a quotation." if n else "Nothing to clear.", tab="later")
 
 
+@router.get("/p/{project_id}/orders/{order_id}/quick")
+def order_quick(request: Request, order_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    """The order's quick view: a read-only fragment the Payments pages open on top of the page (a[data-quick] in app.js):
+    the money, the products with their rooms and the payments, with a link to the order page."""
+    o = _order(db, p, order_id)
+    if o is None:
+        return HTMLResponse("<p class=\"muted\">This order no longer exists.</p>", status_code=404)
+    ov = od.OrderView(o, bz.Ledger(p))
+    lines = sorted(ov.lines, key=lambda v: -(v["total"] or 0))
+    allocs = sorted(o.allocations, key=lambda a: (a.payment.paid_on, a.id))
+    return render(request, "buying/_order_quick.html", p=p, o=o, ov=ov, lines=lines, allocs=allocs,
+                  STAGE_COLORS=od.STAGE_COLORS, help_tip=None, nav=None)
+
+
 @router.get("/p/{project_id}/orders/{order_id}")
 def order_page(request: Request, order_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db), ok: str = "", err: str = "", sort: str = "amount"):
     o = _order(db, p, order_id)
@@ -126,7 +140,18 @@ def order_page(request: Request, order_id: int, p: Project = Depends(get_project
                   today=date.today().isoformat(), due=round(due, 2), due_kind="Deposit" if deposit_next else "Balance",
                   STAGE_COLORS=od.STAGE_COLORS, STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], sort=sort, SORTS=od.LINE_SORTS, ch=ch, cheaper_q=cheaper_q, flags=flags,
                   free_rooms=lambda pu: od.free_rooms(p, pu), pay_ctx=od.pay_context(o, ov), boxes=_pk_boxes(p, o), box_where=_where, sim=_sim(p, ov),
-                  refs={x.id: od.ref(x) for x in led.orders})
+                  refs={x.id: od.label(x) for x in led.orders})
+
+
+@router.post("/p/{project_id}/orders/{order_id}/title")
+def save_title(order_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db), title: str = Form("")):
+    """The order's short description ("Tiles"), shown after its number on every page, the PO and the WeChat message."""
+    o = _order(db, p, order_id)
+    if o is None:
+        return _to(p)
+    o.title = " ".join(title.split())[:80]
+    db.commit()
+    return _to(p, order_id, ok=f"Description saved: {od.label(o)}." if o.title else "Description removed.")
 
 
 @router.post("/p/{project_id}/orders/{order_id}")
@@ -140,6 +165,8 @@ async def save_order(request: Request, order_id: int, p: Project = Depends(get_p
     o.terms = (form.get("terms") or "").strip()[:200]
     o.deliver_to = (form.get("deliver_to") or "").strip()
     o.supplier_ref = (form.get("supplier_ref") or "").strip()[:80]
+    if "title" in form:
+        o.title = " ".join((form.get("title") or "").split())[:80]
     o.notes = (form.get("notes") or "").strip()
     if o.confirmed and form.get("confirmed_on"):
         o.confirmed_on = _date(form.get("confirmed_on", "")) or o.confirmed_on

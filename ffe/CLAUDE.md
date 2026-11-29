@@ -69,7 +69,7 @@ app/buying.py          Buying: order_qty() (allowance + whole packs), Group (a p
                        Ledger (once per request: purchase views pv, by_order, order totals, paid from p.payments; light product
                        rows when the page has not loaded p.products; state()/target()), settle() (prune + flush + expire_all
                        + the statuses of lines on orders), leave_order(), lines_of(); stages up to Ordered / Paid
-app/ordering.py        orders: initials()/ref() ("KH-003"), deposit_from_terms(), next_number() (never reuses: orders_made),
+app/ordering.py        orders: initials()/ref() ("KH-003"), label() ("KH-003 · Tiles": `Order.title`, the designer's description; `OrderView.title` / `.label`; set by `POST /orders/<o>/title` or the Details form; shown on the order, the Orders cards, Payments, the supplier page, the PO and the WeChat text), deposit_from_terms(), next_number() (never reuses: orders_made),
                        new_order()/add()/take_off()/confirm()/unconfirm()/delete()/record_payment(), claim()/loose_payments()
                        (earlier payments on no order counted toward an order), OrderView (lines, total,
                        deposit, paid, balance, stage Draft | Deposit due | Balance due | Paid, changed, late/soon/collect,
@@ -308,7 +308,7 @@ components. No external fonts or assets.
   page's `#record` (`supplier_id`, `alloc_<order>` in the currency paid via `routers/payments._shares`) and
   `payment_allocate.html` (`alloc_<order>` in CNY), both through `_alloc.html` (`alloc_table`; app.js `form[data-alloc]`: the
   supplier's rows, Deposit / Balance / Split oldest first, the live `.al-sum`, `_allocCheck` / `_allocWarnings` / `_allocSays`
-  hooks the `form[data-pay]` submit calls). Never name it `ordering.allocate`: that one shares an order line between rooms.
+  hooks the `form[data-pay]` submit calls; `suggest()` fills the boxes by itself on the record form as the amount is typed: deposits still due (`data-dep`) first, oldest confirmed order first, then balances (`data-left`); a box typed in or set by a button is marked `data-hand` and kept while the rest flows around it; drafts (`data-draft`) only by hand; Fill automatically (`.al-split`) clears the marks; the Allocate page fills only on that button; auto-filled boxes carry `.al-auto`). Never name it `ordering.allocate`: that one shares an order line between rooms.
 - **Payments are typed in the currency paid.** Both payment forms use `_pay_amount.html` (`pay_amount(due, note)`): amount +
   `currency` radios with no default (required; the route refuses without one), `ordering.pay_amount` stores CNY (USD × rate),
   `ordering.pay_context(o, ov)` (total, paid, deposit, left, pays) goes to the page as `data-ctx` (order page) / `data-orders`
@@ -471,6 +471,7 @@ ALTER TABLE quotations ADD COLUMN replaces_id INTEGER;                          
 ALTER TABLE projects ADD COLUMN show_currency VARCHAR(3) NOT NULL DEFAULT 'CNY';           -- the designer's pages: amounts in USD or CNY
 ALTER TABLE quotes ADD COLUMN option_label VARCHAR(60) NOT NULL DEFAULT '';              -- one of the options to choose ('' = a plain quote)
 ALTER TABLE orders ADD COLUMN baseline TEXT NOT NULL DEFAULT '';                         -- the version an order's changes count from (JSON)
+ALTER TABLE orders ADD COLUMN title VARCHAR(80) NOT NULL DEFAULT '';                     -- the order's short description ("Tiles")
 ALTER TABLE products ADD COLUMN cheaper VARCHAR(240) NOT NULL DEFAULT '';                 -- look for a cheaper option of it (the note)
 ALTER TABLE products ADD COLUMN cheaper_price FLOAT NOT NULL DEFAULT 0;                    -- the budget price per unit for it (CNY)
 ALTER TABLE cartons ADD COLUMN order_id INTEGER;                                          -- the order a box came from (the shop's packing list)
@@ -647,6 +648,7 @@ ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;               
   `#sourcing` card (shown while a product has no quote), and attention lines: quotations expiring within 7 days or expired
   (`Quotation.expires`, not revised, with products still open), uploads not saved, categories with no quote (→ `#inquiry`).
 
+- **Order quick view.** `GET /p/<id>/orders/<o>/quick` renders `buying/_order_quick.html` (the money, the products with their room codes, the allocations; Close / Purchase order / Open the order; `.qv-order` widens the box) through the same `a[data-quick]` handler: the order links on the Payments page, the record form and Allocate (`_alloc.html` `a.al-ref`).
 - **Item quick view.** `GET /p/<id>/items/<item>/quick` renders `items/_quick.html` (a fragment, read-only). Any
   `a[data-quick]` whose href is the item page opens it in a `.modal.qv` box (app.js) instead of navigating; Ctrl/⌘ click
   and no-JS still open the page. Used on the Buying product page, order lines, the line picks and the quotation's

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_pay_amount.html" import pay_amount with context %}
 {% from "buying/_cheaper.html" import cheaper_box with context %}
-{% block title %}Order {{ ov.ref }} · {{ p.name }}{% endblock %}
+{% block title %}Order {{ ov.label }} · {{ p.name }}{% endblock %}
 {% block content %}
 {% set rate = p.rate or 1 %}
 {% set shop = o.supplier.name if o.supplier else 'Shop not known' %}
@@ -9,7 +9,9 @@
 <div class="page-head">
   <div>
     <div class="crumbs"><a href="/">Projects</a><svg class="ic"><use href="#i-chevron-right"/></svg><a href="/p/{{ p.id }}">{{ p.name }}</a><svg class="ic"><use href="#i-chevron-right"/></svg><a href="/p/{{ p.id }}/orders">Orders</a></div>
-    <h1>Order {{ ov.ref }} <span class="h-note">{{ shop }}</span></h1>
+    <h1>Order {{ ov.ref }}{% if ov.title %} <span class="od-h-desc">· {{ ov.title }}</span>{% endif %} <span class="h-note">{{ shop }}</span></h1>
+    <details class="od-titlef"><summary class="small">{{ 'Change the description' if ov.title else 'Add a description' }}</summary>
+      <form method="post" action="/p/{{ p.id }}/orders/{{ o.id }}/title" class="row od-titlef-f"><input class="in sm" type="text" name="title" maxlength="80" value="{{ o.title }}" placeholder="Tiles, Windows and doors…" aria-label="Description of the order"><button class="btn sm">Save</button></form></details>
     {% with sup = o.supplier, back = '/p/' ~ p.id ~ '/orders/' ~ o.id %}{% include "buying/_rename_shop.html" %}{% endwith %}
     <p class="sub">{{ ov.lines|length }} product{{ 's' if ov.lines|length != 1 }} for {{ ov.rooms|length }} room line{{ 's' if ov.rooms|length != 1 }}{% if o.confirmed_on %} · confirmed on {{ o.confirmed_on.strftime('%d %B %Y') }}{% else %} · a draft, not confirmed with the shop yet{% endif %}{% if o.supplier_ref %} · their ref {{ o.supplier_ref }}{% endif %}</p>
   </div>
@@ -276,6 +278,7 @@
     <div class="grid g3 stack">
       <div><label>Ready by</label><input class="in" type="date" name="ready_date" value="{{ o.ready_date.isoformat() if o.ready_date else '' }}"></div>
       <div><label>Deposit %</label><input class="in" type="number" step="0.5" min="0" max="100" name="deposit_pct" value="{{ '%g'|format(o.deposit_pct or 0) }}" inputmode="decimal"></div>
+      <div class="span3"><label>Description</label><input class="in" type="text" name="title" maxlength="80" value="{{ o.title }}" placeholder="What this order is: Tiles, Windows and doors…"><div class="help">Shown after the order number everywhere: {{ ov.ref }} · {{ o.title or 'Tiles' }}.</div></div>
       <div><label>Shop's reference</label><input class="in" type="text" name="supplier_ref" value="{{ o.supplier_ref }}" placeholder="Their order or invoice no."></div>
       {% if o.confirmed %}<div><label>Confirmed on</label><input class="in" type="date" name="confirmed_on" value="{{ o.confirmed_on.isoformat() }}"></div>{% endif %}
       <div class="{{ 'span2' if o.confirmed else 'span3' }}"><label>Payment terms</label><input class="in" type="text" name="terms" value="{{ o.terms }}" placeholder="30% deposit, 70% before loading"></div>

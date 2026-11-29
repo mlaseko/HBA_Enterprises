@@ -1,6 +1,9 @@
 {# How a payment is shared between its supplier's orders (app.js: form[data-alloc]). One row per order, an amount box each
-   (alloc_<order id>), empty by default; under each box Deposit / Balance buttons fill it, and "Split oldest first" fills the
+   (alloc_<order id>), empty until filled; under each box Deposit / Balance / None buttons set it, and "Fill automatically" fills the
    boxes in order until the payment runs out. A live line says what is allocated and what stays as credit with the supplier.
+   The boxes fill themselves (app.js suggest()): the deposits still due first, oldest confirmed order first, then the balances,
+   until the payment runs out; a box typed in or set by a button keeps its amount and the rest flows around it; Fill
+   automatically starts again. Drafts are filled only by hand.
    mode 'typed': the record form, amounts in the currency paid (the radios), rows of every supplier (data-sup), the chosen
    supplier's shown. mode 'cny': the Allocate page of one payment, amounts in yuan, each box holding its current share. #}
 {% macro alloc_table(sup_orders, suppliers, mode='typed') %}
@@ -12,17 +15,18 @@
     <tbody>
     {% for sid, rows in sup_orders.items() %}{% for r in rows %}
     {% set left = r.left_without if r.left_without is defined else r.left %}{% set dep = r.dep_without if r.dep_without is defined else r.dep %}
-    <tr class="al-row" data-sup="{{ sid }}" data-left="{{ '%.2f'|format(left) }}" data-ctx="{{ r.ctx|tojson|forceescape }}">
-      <td><b>{{ r.ref }}</b> <span class="small muted">{{ r.stage }}</span></td>
+    <tr class="al-row" data-sup="{{ sid }}" data-left="{{ '%.2f'|format(left) }}" data-dep="{{ '%.2f'|format(dep) }}"{% if r.draft %} data-draft{% endif %} data-ctx="{{ r.ctx|tojson|forceescape }}">
+      <td><a class="b al-ref" href="/p/{{ p.id }}/orders/{{ r.id }}" data-quick title="Quick look at the order">{{ r.ref }}</a> <span class="small muted">{{ r.stage }}</span>
+        <div class="small al-due">{% if r.draft %}<span class="muted">Draft: filled only by hand</span>{% elif left <= 0.005 %}<span class="muted">Paid in full</span>{% elif dep > 0.005 %}{{ "%g"|format(r.pct) }}% deposit due: <b>{{ dep|cur_both(2) }}</b>{% else %}<span class="muted">Deposit paid</span> · balance {{ left|cur_both(2) }}{% endif %}</div></td>
       <td class="num small">{{ r.total|cur_both(2) }}</td>
       <td class="num small">{{ (r.paid - (r.mine or 0))|cur_both(2) }}{% if r.mine %}<div class="small muted">+ this payment's {{ r.mine|cur_txt(2) }}</div>{% endif %}</td>
       <td class="num small b">{{ left|cur_both(2) }}</td>
       <td class="num al-in"><input class="in sm" type="number" step="0.01" min="0" inputmode="decimal" name="alloc_{{ r.id }}" value="{{ r.mine|plain if r.mine else '' }}" aria-label="Amount for {{ r.ref }}">
-        <div class="al-fill small">{% if dep > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(dep) }}">Deposit</button> · {% endif %}{% if left > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(left) }}">Balance</button>{% endif %}{% if r.mine %} · <button type="button" class="linkbtn" data-cny="0">None</button>{% endif %}</div></td>
+        <div class="al-fill small">{% if dep > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(dep) }}" data-word="Deposit">Deposit</button> · {% endif %}{% if left > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(left) }}" data-word="Balance">Balance</button> · {% endif %}<button type="button" class="linkbtn" data-cny="0">None</button></div></td>
     </tr>
     {% endfor %}{% endfor %}
     </tbody>
   </table></div>
-  <div class="row al-foot"><button type="button" class="btn sm sec al-split">Split oldest first</button><span class="small al-sum" aria-live="polite"></span></div>
+  <div class="row al-foot"><button type="button" class="btn sm sec al-split" title="Deposits still due first, oldest order first, then the balances">Fill automatically</button><span class="small al-sum" aria-live="polite"></span></div>
 </div>
 {% endmacro %}

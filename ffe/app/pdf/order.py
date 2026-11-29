@@ -75,7 +75,7 @@ def order_pdf(p, studio, ov, ch=None) -> bytes:
              para(esc(" · ".join(x for x in (studio.studio_phone, studio.studio_email, studio.studio_website) if x)), "cellm")]
     date_text = (o.confirmed_on.strftime("%d %B %Y") if o.confirmed_on else "Draft, not confirmed yet")
     right = [Paragraph("PURCHASE ORDER", T["eyebrow"]), Spacer(1, 2), Paragraph(esc(ov.ref), T["title"]),
-             para(esc(date_text) + (f"<br/>Your ref: {esc(o.supplier_ref)}" if o.supplier_ref else ""), "cellm")]
+             para((f"<b>{esc(ov.title)}</b><br/>" if ov.title else "") + esc(date_text) + (f"<br/>Your ref: {esc(o.supplier_ref)}" if o.supplier_ref else ""), "cellm")]
     for x in right:
         if isinstance(x, Paragraph):
             x.style = x.style.clone(x.style.name + "-r", alignment=2)

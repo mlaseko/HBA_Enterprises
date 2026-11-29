@@ -1983,7 +1983,7 @@ def flow(c):
     # one payment to a supplier, shared between its orders: the rest is credit; the split can change later; never more than paid
     from app.models import PaymentAllocation as _PA, SchemaMark as _SM
     db=SessionLocal(); _sdp=db.get(_O,_so).supplier_id; _paid0={o_: _bz.Ledger(db.get(_P,pid_o)).paid.get(o_,0) for o_ in (_so,_so2)}; db.close()
-    h=c.get(f"/p/{pid_o}/payments/new").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Split oldest first" in h
+    h=c.get(f"/p/{pid_o}/payments/new").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Fill automatically" in h and 'data-word="Deposit"' in h and "deposit due" in h
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit",f"alloc_{_so}":"260"}, follow_redirects=False)
     assert "err=" in r.headers["location"] and "more%20than%20the%20payment" in r.headers["location"] and f"/payments/new?supplier={_sdp}&err=" in r.headers["location"]  # more than paid: refused, back on the form with the supplier
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit","reference":"SPLIT1",f"alloc_{_so}":"100",f"alloc_{_so2}":"50","sure":"1"}, follow_redirects=False)
@@ -2074,6 +2074,18 @@ def flow(c):
     _cmap=_TTF("_chk", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if "__file__" in globals() else ".", "app/static/fonts/CJK-subset.ttf")).face.charToGlyph
     _zh=set(_re.findall(r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]", "".join(open(x_, encoding="utf-8").read() for x_ in _glob.glob("app/pdf/*.py"))))
     assert _zh and all(ord(ch) in _cmap for ch in _zh), [ch for ch in _zh if ord(ch) not in _cmap]
+    # an order's description after its number: "KH-001 · Tiles" on the order, the Orders page, Payments, WeChat and the PO
+    r=c.post(f"/p/{pid_o}/orders/{oid}/title", data={"title":"  Tiles   and   skirting "}, follow_redirects=False); assert "ok=" in r.headers["location"]
+    db=SessionLocal(); _ot=db.get(_O,oid); assert _ot.title=="Tiles and skirting"; _oref=_od.ref(_ot); assert _od.label(_ot)==f"{_oref} · Tiles and skirting"; db.close()
+    h=c.get(f"/p/{pid_o}/orders/{oid}").text; assert 'od-h-desc">· Tiles and skirting' in h, 1; assert f"Purchase order 采购订单 {_oref} · Tiles and skirting" in h, h.split('id="wechat-text">')[1][:80]; assert "Change the description" in h
+    assert "Tiles and skirting" in c.get(f"/p/{pid_o}/orders").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments").text and "Tiles and skirting" in c.get(f"/p/{pid_o}/payments/new").text
+    assert c.get(f"/p/{pid_o}/orders/{oid}/po.pdf").status_code==200
+    # the order's quick view: a fragment the Payments pages open on top of the page (a[data-quick])
+    h=c.get(f"/p/{pid_o}/orders/{oid}/quick").text; assert "<html" not in h and 'id="qv-title"' in h and "Tiles and skirting" in h and "Open the order" in h and "Still to pay" in h and "Payments" in h
+    assert f'href="/p/{pid_o}/orders/{oid}" data-quick' in c.get(f"/p/{pid_o}/payments/new").text and f"/orders/{oid}#payments\" data-quick" in c.get(f"/p/{pid_o}/payments").text
+    assert c.get(f"/p/{pid_o}/orders/999999/quick").status_code==404
+    c.post(f"/p/{pid_o}/orders/{oid}/title", data={"title":""}); db=SessionLocal(); assert db.get(_O,oid).title==""; db.close()
+    assert "Add a description" in c.get(f"/p/{pid_o}/orders/{oid}").text
     print("orders ok")
     # ---- Shipping: boxes to the warehouse, into a shipment, to site; the rooms follow their boxes ----
     from app import shipping as _sh

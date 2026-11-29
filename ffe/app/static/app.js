@@ -714,8 +714,8 @@
   boxes.forEach(function (b) { b.addEventListener('change', refresh); });
   refresh();
 })();
-// Item quick view: a link with data-quick (an item on the Buying pages) opens the item's details on top of the page
-// (GET <href>/quick, items/_quick.html) instead of leaving it; × / Close / Esc / the backdrop close it and you stay
+// Quick view: a link with data-quick (an item on the Buying pages, an order on the Payments pages) opens its details on
+// top of the page (GET <href>/quick: items/_quick.html, buying/_order_quick.html) instead of leaving it; × / Close / Esc / the backdrop close it and you stay
 // where you were. Ctrl/⌘/middle click, or no JavaScript, still opens the item page itself.
 (function () {
   var box = null, before = null, lbOpen = false;
@@ -739,7 +739,7 @@
     fetch(href.replace(/[?#].*$/, '') + '/quick', {credentials: 'same-origin'})
       .then(function (r) { return r.text(); })
       .then(function (html) { panel.innerHTML = html; var c = panel.querySelector('button[data-qv-close]'); if (c) c.focus(); })
-      .catch(function () { panel.innerHTML = '<p>Could not load the item. <a href="' + href + '">Open it</a></p>'; });
+      .catch(function () { panel.innerHTML = '<p>Could not load it. <a href="' + href + '">Open the page</a></p>'; });
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-quick]');
@@ -909,7 +909,10 @@
 
 // Allocating a payment between the supplier's orders (form[data-alloc]: the Payments page's record form, the Allocate page;
 // templates/_alloc.html): the chosen supplier's rows show (the others' boxes are disabled so they do not post), Deposit /
-// Balance fill a box, "Split oldest first" fills them in order until the payment runs out, a live line says what is allocated
+// Balance fill a box (their labels carry the amount), the boxes fill themselves (suggest(): the deposits still due first,
+// oldest confirmed order first, then the balances; a box typed in or set by a button is the designer's and keeps its amount
+// while the rest flows around it; drafts only by hand; on the Allocate page only when Fill automatically is pressed, which
+// starts again everywhere), a live line says what is allocated
 // and what stays as credit, and posting more than the payment is refused. On the record form the boxes are in the currency
 // paid (the radios); its data-pay submit asks the questions of each order allocated (_allocWarnings) and of a payment of the
 // same amount to the supplier within a week.
@@ -935,41 +938,63 @@
       if (none) none.hidden = n > 0;
       var t = box.querySelector('.al-tbl'); if (t) t.hidden = n === 0;
       var f = box.querySelector('.al-foot .al-split'); if (f) f.hidden = n === 0;
-      show();
+      refresh();
     }
     function allocated() { return rows().reduce(function (a, r) { return a + (parseFloat(r.querySelector('input').value) || 0); }, 0); }
+    var autoOn = !!amt;  // the record form fills itself as the amount is typed; the Allocate page keeps the current split
+    function suggest() {
+      var money = Math.round((total() - rows().filter(function (r) { return r.dataset.hand; }).reduce(function (a, r) { return a + (parseFloat(r.querySelector('input').value) || 0); }, 0)) * 100) / 100;
+      var auto = rows().filter(function (r) { return !r.dataset.hand; }), give = new Map();
+      auto.forEach(function (r) { give.set(r, 0); });
+      ['dep', 'left'].forEach(function (k) {
+        auto.forEach(function (r) {
+          if (r.hasAttribute('data-draft')) return;
+          var cap = conv(parseFloat(r.dataset[k]) || 0) - give.get(r), g = Math.max(0, Math.min(cap, money));
+          if (g > 0.005) { give.set(r, Math.round((give.get(r) + g) * 100) / 100); money = Math.round((money - g) * 100) / 100; }
+        });
+      });
+      auto.forEach(function (r) { var v = give.get(r), inp = r.querySelector('input'); inp.value = v > 0.005 ? v.toFixed(2) : ''; inp.classList.toggle('al-auto', v > 0.005); });
+    }
+    function labels() {
+      box.querySelectorAll('[data-word]').forEach(function (b) { b.textContent = b.dataset.word + ' ' + sym() + f2(conv(parseFloat(b.dataset.cny) || 0)); });
+    }
+    function refresh() { if (autoOn) suggest(); labels(); show(); }
     function show() {
       if (!sum) return;
       var a = Math.round(allocated() * 100) / 100, t = total(), left = Math.round((t - a) * 100) / 100;
       var cu = box.querySelector('.al-cur'); if (cu && amt) cu.textContent = '(in ' + (cur() === 'USD' ? 'dollars' : 'yuan') + ')';
       if (!t) { sum.textContent = a ? 'Allocated ' + sym() + f2(a) + ': type the amount paid above.' : 'Leave a box empty for nothing to that order.'; sum.className = 'small al-sum'; return; }
       if (left < -0.005) { sum.textContent = 'Allocated ' + sym() + f2(a) + ', ' + sym() + f2(-left) + ' more than the payment of ' + sym() + f2(t) + '.'; sum.className = 'small al-sum red'; return; }
-      sum.textContent = 'Allocated ' + sym() + f2(a) + ' of ' + sym() + f2(t) + (left > 0.005 ? ' · ' + sym() + f2(left) + ' stays as credit with the supplier' : ' · all of it');
+      sum.textContent = 'Allocated ' + sym() + f2(a) + ' of ' + sym() + f2(t) + (left > 0.005 ? ' · ' + sym() + f2(left) + ' stays as credit with the supplier' : ' · all of it') +
+        (box.querySelector('input.al-auto:not(:disabled)') ? '. Filled in for you: change any amount.' : '');
       sum.className = 'small al-sum' + (left > 0.005 ? '' : ' ok');
     }
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-cny]');
-      if (b) { var inp = b.closest('tr').querySelector('input'); var v = conv(parseFloat(b.dataset.cny) || 0); inp.value = v ? v.toFixed(2) : ''; show(); return; }
+      if (b) {
+        var tr = b.closest('tr'), inp = tr.querySelector('input'), v = conv(parseFloat(b.dataset.cny) || 0);
+        inp.value = v ? v.toFixed(2) : ''; inp.classList.remove('al-auto'); tr.dataset.hand = '1'; refresh(); return;
+      }
       if (e.target.closest('.al-split')) {
-        var left = total();
-        rows().forEach(function (r) {
-          var need = conv(parseFloat(r.dataset.left) || 0), give = Math.max(0, Math.min(need, left));
-          r.querySelector('input').value = give > 0.005 ? give.toFixed(2) : '';
-          left = Math.round((left - give) * 100) / 100;
-        });
-        show();
+        rows().forEach(function (r) { delete r.dataset.hand; });
+        autoOn = true; suggest(); show();
       }
     });
-    box.addEventListener('input', show);
-    if (amt) amt.addEventListener('input', show);
-    form.querySelectorAll('[name=currency]').forEach(function (r) { r.addEventListener('change', show); });
-    if (sel) sel.addEventListener('change', sup);
+    box.addEventListener('input', function (e) {
+      var tr = e.target.closest('tr.al-row'); if (tr) { tr.dataset.hand = '1'; e.target.classList.remove('al-auto'); }
+      refresh();
+    });
+    if (amt) amt.addEventListener('input', refresh);
+    form.querySelectorAll('[name=currency]').forEach(function (r) { r.addEventListener('change', function () {
+      rows().forEach(function (x) { delete x.dataset.hand; }); refresh();  // amounts typed in the other currency no longer hold
+    }); });
+    if (sel) sel.addEventListener('change', function () { box.querySelectorAll('tr.al-row').forEach(function (r) { delete r.dataset.hand; }); sup(); });
     form._allocCheck = function () {
       if (allocated() > total() + 0.005) { appAlert('The amounts given to the orders add up to more than the payment. Lower them, or type the full amount paid.', { title: 'More than the payment' }); return false; }
       return true;
     };
     form._allocSays = function () {
-      var refs = rows().filter(function (r) { return (parseFloat(r.querySelector('input').value) || 0) > 0; }).map(function (r) { return r.querySelector('b').textContent; });
+      var refs = rows().filter(function (r) { return (parseFloat(r.querySelector('input').value) || 0) > 0; }).map(function (r) { return r.querySelector('.al-ref').textContent; });
       var left = Math.round((total() - allocated()) * 100) / 100;
       return (refs.length ? refs.join(', ') : 'no order') + (left > 0.005 ? ' (' + sym() + f2(left) + ' as credit)' : '');
     };
