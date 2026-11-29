@@ -16,7 +16,7 @@
   <div><span class="l">Type</span><b>{{ pay.kind }}</b>{% if pay.reference %} <span class="small muted">{{ pay.reference }}</span>{% endif %}</div>
   {% if pay.receipt_key %}<div><span class="l">Receipt</span><a href="/media/{{ pay.receipt_key }}" target="_blank" data-caption="Receipt · {{ pay.paid_on }}"><img class="thumb sm" src="/media/{{ pay.receipt_key }}" alt="Receipt" loading="lazy" decoding="async"></a></div>{% endif %}
 </div>
-<form method="post" action="/p/{{ p.id }}/payments/{{ pay.id }}/allocate" class="card" data-alloc data-cur="CNY" data-amount="{{ '%.2f'|format(pay.amount) }}" data-rate="{{ p.rate or 1 }}">
+<form method="post" action="/p/{{ p.id }}/payments/{{ pay.id }}/allocate" class="card" data-alloc data-kind="{{ pay.kind }}" data-cur="CNY" data-amount="{{ '%.2f'|format(pay.amount) }}" data-rate="{{ p.rate or 1 }}">
   <input type="hidden" name="next" value="{{ next }}">
   {% if rows %}{{ alloc_table({(pay.supplier_id|string): rows}, [], 'cny') }}
   {% else %}<p class="muted mb-0">{{ pay.supplier.name if pay.supplier else 'This supplier' }} has no order on this project yet: the payment stays as credit until one is made.</p>{% endif %}
