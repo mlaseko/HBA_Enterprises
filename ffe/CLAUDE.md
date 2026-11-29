@@ -295,6 +295,20 @@ components. No external fonts or assets.
   purchase of their own that `follow_choice` places. A quote can therefore have several purchases (confirmed / draft /
   later): `routers/buy.buy_from_quote`'s "Choose the rooms to buy here" works across all of them (unticked rooms uncovered,
   new ones through `buy`). `ordering.add` merges a purchase into the order's line of the same quote.
+- **A payment is a transfer to a supplier, shared between its orders.** `Payment` (supplier, amount CNY, receipt) +
+  `PaymentAllocation` (table `payment_allocations`: payment, order, CNY share; `Payment.allocations` / `Order.allocations`,
+  selectin; `Payment.allocated` / `.credit` = the unallocated rest, credit with the supplier). An order's money is its
+  allocations (`buying.Ledger.paid`, `ordering.pay_context.pays`, `tidy_drafts`), never `Payment.order_id`, which
+  `ordering.sync_legacy` keeps as "the order when it pays exactly one". `ordering.add_allocation`, `allocate_payment(db, p, pay,
+  shares)` (replaces the split; only the supplier's orders; never more than the payment), `record_payment` (the order page: all
+  to that order), `claim` (a payment's whole credit to an order), `loose_payments` (payments with credit), `supplier_orders`,
+  `allocations_upgrade` (once from `full_start`, SchemaMark "payments.alloc.v1": an older payment's order becomes one
+  allocation). Deleting an order (`ordering.delete`, `buying.drop_supplier`) removes its allocations: the money becomes credit.
+  `services.summary` by_sup: `credit`, `balance` = ordered − allocated to confirmed orders; `s.credit`. Forms: the Payments
+  page's `#record` (`supplier_id`, `alloc_<order>` in the currency paid via `routers/payments._shares`) and
+  `payment_allocate.html` (`alloc_<order>` in CNY), both through `_alloc.html` (`alloc_table`; app.js `form[data-alloc]`: the
+  supplier's rows, Deposit / Balance / Split oldest first, the live `.al-sum`, `_allocCheck` / `_allocWarnings` / `_allocSays`
+  hooks the `form[data-pay]` submit calls). Never name it `ordering.allocate`: that one shares an order line between rooms.
 - **Payments are typed in the currency paid.** Both payment forms use `_pay_amount.html` (`pay_amount(due, note)`): amount +
   `currency` radios with no default (required; the route refuses without one), `ordering.pay_amount` stores CNY (USD × rate),
   `ordering.pay_context(o, ov)` (total, paid, deposit, left, pays) goes to the page as `data-ctx` (order page) / `data-orders`
@@ -462,7 +476,7 @@ ALTER TABLE products ADD COLUMN cheaper_price FLOAT NOT NULL DEFAULT 0;         
 ALTER TABLE cartons ADD COLUMN order_id INTEGER;                                          -- the order a box came from (the shop's packing list)
 ALTER TABLE cartons ADD COLUMN box_no INTEGER NOT NULL DEFAULT 0;                        -- its number within the order (Box 3 of 12)
 ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;                         -- db.TEXT_COLUMNS (Postgres only)
--- new tables (create_all): product_packing, products, quotes, purchases, orders, shipments, project_lists, quotations, quotation_lines, quote_matches, quotation_uploads, quotation_line_also
+-- new tables (create_all): payment_allocations, product_packing, products, quotes, purchases, orders, shipments, project_lists, quotations, quotation_lines, quote_matches, quotation_uploads, quotation_line_also
 ```
 
 ## Done
@@ -623,7 +637,7 @@ ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;               
   link and schedule are USD whatever the setting. Write new amounts with these filters, never `¥{{ x|money }}`.
   **Every price carries its USD.** In CNY mode `cur` / `cur_num` output `¥8,762<span class="usd">$1,234</span>` (Markup;
   `.usd` is small grey, a block line in `td.num`); `cur_main` is the figure alone for a big number with `cur_other` under it
-  (never `cur` + `cur_other`: the USD would show twice); `cur_both` (`common.html_both`) shows both currencies whatever the mode, the project's first and the other in the `.usd` span (the CNY is the stored figure; the Payments page's three tables, with `tr.pay-total` totals rows); `cur_txt` / `common.fmt_cur` are plain text "¥8,762 ($1,234)" for
+  (never `cur` + `cur_other`: the USD would show twice); `cur_both` (`common.html_both`) shows both currencies whatever the mode, the project's first and the other in the `.usd` span (the CNY is the stored figure; the Payments page's three tables, with `tr.pay-total` totals rows, and the order page's lines, total and Deposit / Paid tiles, whose quantity script writes both too); `cur_txt` / `common.fmt_cur` are plain text "¥8,762 ($1,234)" for
   attributes, `<option>` and Python messages; `cur_range(lo, hi, dec, sym)` a range with one USD span; `x|usd(currency)` the
   USD span after a document's own amount (a CNY quotation's lines and totals; nothing for USD); `quotations.amt(p, cur, v)`
   for notes and warnings; the preview's and the saved quotation's scripts write `cm(v, fmt)`. The shop's PO and WeChat text

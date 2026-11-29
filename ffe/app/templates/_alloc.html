@@ -1,0 +1,28 @@
+{# How a payment is shared between its supplier's orders (app.js: form[data-alloc]). One row per order, an amount box each
+   (alloc_<order id>), empty by default; under each box Deposit / Balance buttons fill it, and "Split oldest first" fills the
+   boxes in order until the payment runs out. A live line says what is allocated and what stays as credit with the supplier.
+   mode 'typed': the record form, amounts in the currency paid (the radios), rows of every supplier (data-sup), the chosen
+   supplier's shown. mode 'cny': the Allocate page of one payment, amounts in yuan, each box holding its current share. #}
+{% macro alloc_table(sup_orders, suppliers, mode='typed') %}
+<div class="al-box" data-mode="{{ mode }}"{% if mode == 'typed' %} hidden{% endif %}>
+  <h3 class="al-h">Share it between the orders <span class="small muted al-cur">{{ '(in yuan)' if mode == 'cny' else '' }}</span></h3>
+  <p class="small muted al-none" hidden>This supplier has no order on this project yet: the whole payment stays as credit, to allocate later.</p>
+  <div class="tbl al-tbl"><table>
+    <thead><tr><th>Order</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Still to pay</th><th class="num al-in-h">Allocate</th></tr></thead>
+    <tbody>
+    {% for sid, rows in sup_orders.items() %}{% for r in rows %}
+    {% set left = r.left_without if r.left_without is defined else r.left %}{% set dep = r.dep_without if r.dep_without is defined else r.dep %}
+    <tr class="al-row" data-sup="{{ sid }}" data-left="{{ '%.2f'|format(left) }}" data-ctx="{{ r.ctx|tojson|forceescape }}">
+      <td><b>{{ r.ref }}</b> <span class="small muted">{{ r.stage }}</span></td>
+      <td class="num small">{{ r.total|cur_both(2) }}</td>
+      <td class="num small">{{ (r.paid - (r.mine or 0))|cur_both(2) }}{% if r.mine %}<div class="small muted">+ this payment's {{ r.mine|cur_txt(2) }}</div>{% endif %}</td>
+      <td class="num small b">{{ left|cur_both(2) }}</td>
+      <td class="num al-in"><input class="in sm" type="number" step="0.01" min="0" inputmode="decimal" name="alloc_{{ r.id }}" value="{{ r.mine|plain if r.mine else '' }}" aria-label="Amount for {{ r.ref }}">
+        <div class="al-fill small">{% if dep > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(dep) }}">Deposit</button> · {% endif %}{% if left > 0.005 %}<button type="button" class="linkbtn" data-cny="{{ '%.2f'|format(left) }}">Balance</button>{% endif %}{% if r.mine %} · <button type="button" class="linkbtn" data-cny="0">None</button>{% endif %}</div></td>
+    </tr>
+    {% endfor %}{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="row al-foot"><button type="button" class="btn sm sec al-split">Split oldest first</button><span class="small al-sum" aria-live="polite"></span></div>
+</div>
+{% endmacro %}

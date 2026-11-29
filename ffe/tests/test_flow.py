@@ -924,7 +924,8 @@ def flow(c):
     def _cnt(conn, cursor, statement, parameters, context, executemany): qn["n"]+=1
     _ev2.listen(_eng3, "before_cursor_execute", _cnt)
     try:
-        for url,limit in ((f"/p/{pid}",30),(f"/p/{pid}/items",30),(f"/p/{pid}/items?view=table",30),(f"/p/{pid}/plan",40),(f"/c/{ctok}",40),(f"/p/{pid}/export/schedule.pdf",45)):
+        # Home: 31 since the payments load their shares of the orders (payment_allocations) for the money
+        for url,limit in ((f"/p/{pid}",31),(f"/p/{pid}/items",30),(f"/p/{pid}/items?view=table",30),(f"/p/{pid}/plan",40),(f"/c/{ctok}",40),(f"/p/{pid}/export/schedule.pdf",45)):
             qn["n"]=0; r=c.get(url) if not url.startswith("/c/") else c2.get(url); assert r.status_code==200 and qn["n"]<=limit, (url, qn["n"])
     finally:
         _ev2.remove(_eng3, "before_cursor_execute", _cnt)
@@ -1676,7 +1677,7 @@ def flow(c):
     assert "more%20than%20its%20total" in r.headers["location"] and _pays()==1  # the Payments page checks the same
     assert _od.pay_amount(SessionLocal().get(_P,pid_o), 10, "USD")==round(10*_rt7, 2)  # dollars stored as yuan at the rate
     h=c.get(f"/p/{pid_o}/payments?err=x").text; assert '<div class="alert err">x</div>' in h and "<title>Payments · " in h and "<details" not in h.split("<title>")[1].split("</title>")[0]
-    h=c.get(f"/p/{pid_o}/payments").text; assert f'<option value="{oid}">KH-001 · Tile Shop · to pay ¥3,943 ($' in h and "On orders" in h and "KH-001" in h.split("All payments")[1]
+    h=c.get(f"/p/{pid_o}/payments").text; assert f'name="alloc_{oid}"' in h and f'data-sup="{ts}"' in h and "On orders" in h and "KH-001" in h.split("All payments")[1] and 'name="supplier_id" class="in" required' in h
     c.post(f"/p/{pid_o}/payments", data={"order_id":str(oid),"supplier_id":str(ls),"paid_on":"2026-10-15","amount":"3942.72","kind":"Balance","reference":"BANK2","currency":"CNY"}, follow_redirects=False)
     db=SessionLocal(); pay2=db.query(_Pay).filter(_Pay.order_id==oid, _Pay.kind=="Balance").one(); assert pay2.supplier_id==ts; pay2=pay2.id; db.close()  # the order's shop, not the one picked
     assert _sts(tile_bed)==["Paid","Paid","Shipped"] and c.get(f"/p/{pid_o}/buying?stage=Paid").text.count('class="bu-card"')==2  # the stage reads the order
@@ -1742,12 +1743,12 @@ def flow(c):
     assert t["attention"][0]["tone"]=="red" and t["attention"][0]["title"]=="KH-001 was due 5 days ago" and sum(1 for a in t["attention"] if "KH-001" in a["title"])==1, t["attention"]
     # a payment to the shop on no order (made before orders existed, say) can be counted toward the order
     c.post(f"/p/{pid_o}/payments", data={"order_id":"","supplier_id":str(ts),"paid_on":"2026-09-20","amount":"1000","kind":"Deposit","reference":"OLD1","currency":"CNY"}, follow_redirects=False)
-    h=c.get(f"/p/{pid_o}/orders/{oid}").text; assert "Paid to Tile Shop before, on no order" in h and "OLD1" in h
+    h=c.get(f"/p/{pid_o}/orders/{oid}").text; assert "Credit with Tile Shop: paid, not allocated to an order yet" in h and "OLD1" in h
     db=SessionLocal(); loose=db.query(_Pay).filter(_Pay.reference=="OLD1").one().id; db.close()
     r=c.post(f"/p/{pid_o}/orders/{oid}/claim", data={}, follow_redirects=False); assert "err=" in r.headers["location"]
     r=c.post(f"/p/{pid_o}/orders/{oid}/claim", data={"pay":[str(loose)]}, follow_redirects=False); assert "ok=" in r.headers["location"]
     db=SessionLocal(); assert db.get(_Pay,loose).order_id==oid and _od.OrderView(db.get(_O,oid), _bz.Ledger(db.get(_P,pid_o))).paid==3628.48; db.close()
-    assert "Paid to Tile Shop before" not in c.get(f"/p/{pid_o}/orders/{oid}").text
+    assert "Credit with Tile Shop" not in c.get(f"/p/{pid_o}/orders/{oid}").text
     r=c.post(f"/p/{pid_o}/orders/{oid2}/delete", follow_redirects=False); assert "no%20shop%20again" in r.headers["location"], r.headers["location"]
     db=SessionLocal(); assert _sts([lamp])==["To buy"] and db.get(Item, lamp).purchase_id is None; db.close()  # an order deleted releases its rooms, whatever their status was
     buy(c, pid_o, lamp, ls, 300); db=SessionLocal(); oid3=db.get(_Pu,db.get(Item, lamp).purchase_id).order_id; db.close()  # bought again: onto a new draft
@@ -1977,6 +1978,31 @@ def flow(c):
         db=SessionLocal(); assert db.get(Item,_new4[0].id).purchase_id==_lpu and db.query(_Pu).filter(_Pu.order_id==_so2).count()==1; db.close()
     assert _new4, "the fourth room was not added"
     db=SessionLocal(); assert [x.id for x in db.query(_Pu).filter(_Pu.order_id==_so).all()]==[_spu], [(x.id, x.quote_id) for x in db.query(_Pu).filter(_Pu.order_id==_so).all()]; db.close()
+    # one payment to a supplier, shared between its orders: the rest is credit; the split can change later; never more than paid
+    from app.models import PaymentAllocation as _PA, SchemaMark as _SM
+    db=SessionLocal(); _sdp=db.get(_O,_so).supplier_id; _paid0={o_: _bz.Ledger(db.get(_P,pid_o)).paid.get(o_,0) for o_ in (_so,_so2)}; db.close()
+    h=c.get(f"/p/{pid_o}/payments").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Split oldest first" in h
+    r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit",f"alloc_{_so}":"260"}, follow_redirects=False)
+    assert "err=" in r.headers["location"] and "more%20than%20the%20payment" in r.headers["location"]  # more than paid: refused
+    r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit","reference":"SPLIT1",f"alloc_{_so}":"100",f"alloc_{_so2}":"50","sure":"1"}, follow_redirects=False)
+    assert "ok=" in r.headers["location"] and "credit" in urllib.parse.unquote(r.headers["location"]), r.headers["location"]
+    db=SessionLocal(); _sp=db.query(_Pay).filter(_Pay.reference=="SPLIT1").one(); _spid=_sp.id; led=_bz.Ledger(db.get(_P,pid_o))
+    assert _sp.order_id is None and _sp.allocated==150 and _sp.credit==50 and round(led.paid.get(_so,0)-_paid0[_so],2)==100 and round(led.paid.get(_so2,0)-_paid0[_so2],2)==50; db.close()
+    h=c.get(f"/p/{pid_o}/orders/{_so}").text.split('id="payments"')[1]; assert "of the ¥200.00" in h and "Change the split" in h
+    h=c.get(f"/p/{pid_o}/payments").text; assert "credit ¥50.00" in h and f"/payments/{_spid}/allocate" in h
+    assert f'value="100"' in c.get(f"/p/{pid_o}/payments/{_spid}/allocate").text
+    r=c.post(f"/p/{pid_o}/payments/{_spid}/allocate", data={f"alloc_{_so}":"180",f"alloc_{_so2}":"50"}, follow_redirects=False); assert "err=" in r.headers["location"]
+    r=c.post(f"/p/{pid_o}/payments/{_spid}/allocate", data={f"alloc_{_so}":"200",f"alloc_{_so2}":""}, follow_redirects=False); assert "ok=" in r.headers["location"]
+    db=SessionLocal(); _sp=db.get(_Pay,_spid); assert _sp.order_id==_so and _sp.credit==0 and [a.order_id for a in _sp.allocations]==[_so]; db.close()  # one order: the old link follows
+    c.post(f"/p/{pid_o}/payments/{_spid}/delete", data={}, follow_redirects=False)
+    db=SessionLocal(); assert db.query(_PA).filter(_PA.payment_id==_spid).count()==0 and round(_bz.Ledger(db.get(_P,pid_o)).paid.get(_so,0),2)==round(_paid0[_so],2); db.close()
+    # older payments (on an order, no allocation) get theirs once at start; nothing moves twice
+    db=SessionLocal(); _op=_Pay(project_id=pid_o, supplier_id=_sdp, order_id=_so, amount=12.5, kind="Deposit", paid_on=_dt.date(2026,1,1)); db.add(_op); db.commit(); _opid=_op.id
+    m=db.get(_SM,"payments.alloc.v1")
+    if m is not None: db.delete(m); db.commit()
+    db.close()
+    db=SessionLocal(); assert _od.allocations_upgrade(db)>=1; db.close()
+    db=SessionLocal(); assert [(a.order_id, a.amount) for a in db.get(_Pay,_opid).allocations]==[(_so,12.5)] and _od.allocations_upgrade(db)==0; db.delete(db.get(_Pay,_opid)); db.commit(); db.close()
     # packing: the Excel to send the shop (its order's room lines, bilingual), the filled file back (preview, then save as the
     # order's boxes "KH-… · Box n of N"), the stickers and the packing list PDF; the supplier link lists only confirmed orders
     import base64 as _b64

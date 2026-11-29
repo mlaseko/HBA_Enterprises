@@ -125,7 +125,8 @@ def order_page(request: Request, order_id: int, p: Project = Depends(get_project
     return render(request, "buying/order.html", p=p, ov=ov, o=o, more=more, addable=_addable(db, p, o), wechat=od.wechat_text(ov, p, studio), studio=studio, loose=od.loose_payments(p, o),
                   today=date.today().isoformat(), due=round(due, 2), due_kind="Deposit" if deposit_next else "Balance",
                   STAGE_COLORS=od.STAGE_COLORS, STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], sort=sort, SORTS=od.LINE_SORTS, ch=ch, cheaper_q=cheaper_q, flags=flags,
-                  free_rooms=lambda pu: od.free_rooms(p, pu), pay_ctx=od.pay_context(o, ov), boxes=_pk_boxes(p, o), box_where=_where, sim=_sim(p, ov))
+                  free_rooms=lambda pu: od.free_rooms(p, pu), pay_ctx=od.pay_context(o, ov), boxes=_pk_boxes(p, o), box_where=_where, sim=_sim(p, ov),
+                  refs={x.id: od.ref(x) for x in led.orders})
 
 
 @router.post("/p/{project_id}/orders/{order_id}")
@@ -386,14 +387,14 @@ def unconfirm_order(order_id: int, p: Project = Depends(get_project), db: Sessio
 def delete_order(order_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db)):
     o = _order(db, p, order_id)
     if o is not None:
-        ref = od.ref(o)
+        ref, had_pay = od.ref(o), bool(o.allocations)
         n = od.delete(db, o)
         bz.settle(db, p)
         db.commit()
         msg = f"Order {ref} deleted. "
         msg += (f"Its {n} room line{'s have' if n != 1 else ' has'} no shop again (To buy): order {'them' if n != 1 else 'it'} again from the saved quotation "
                 "(Order everything from this sheet) or from a new one." if n else "Its products had already shipped: they stay with the shop, under Later.")
-        msg += " Its payments stay with the supplier." if o.payments else ""
+        msg += " What was paid toward it is now credit with the supplier." if had_pay else ""
         return _to(p, ok=msg)
     return _to(p)
 

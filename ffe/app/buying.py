@@ -291,9 +291,9 @@ class Ledger:
             if self.pv[pid]["purchase"].order_id:
                 self.by_order[self.pv[pid]["purchase"].order_id].append(self.pv[pid])
         paid: dict[int, float] = defaultdict(float)
-        for pay in p.payments:
-            if pay.order_id:
-                paid[pay.order_id] += pay.amount or 0
+        for pay in p.payments:  # an order's money is its share of each payment (PaymentAllocation)
+            for a in pay.allocations:
+                paid[a.order_id] += a.amount or 0
         self.total = {o.id: round(sum(v["total"] for v in self.by_order.get(o.id, [])), 2) for o in self.orders}
         self.paid = {o.id: round(paid.get(o.id, 0.0), 2) for o in self.orders}
 
@@ -768,6 +768,8 @@ def drop_supplier(db: Session, s: Supplier) -> None:
         for pay in list(o.payments):
             pay.order_id = None
             pay.order = None
+        for a in list(o.allocations):
+            a.payment.allocations.remove(a)
         db.delete(o)
     db.flush()
 

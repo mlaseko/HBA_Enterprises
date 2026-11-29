@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 from sqlalchemy import text, inspect
 
-from . import config, storage, layers, buying, lists
+from . import config, storage, layers, buying, lists, ordering
 from . import quotations as quotations_mod
 from .db import engine, Base, get_db, migrate, SessionLocal
 from .models import Project, Settings, ItemPhoto
@@ -167,6 +167,8 @@ def full_start():
         lists.upgrade(db)  # once: every project gets its own lists (categories, units, payment types, containers)
     with SessionLocal() as db:
         lists.drop_allowances(db)  # once: no allowance on top of the rooms' quantities (the 10 % on tiles goes); orders are the rooms' quantities in whole boxes
+    with SessionLocal() as db:
+        ordering.allocations_upgrade(db)  # once: each payment recorded on an order becomes a payment with one allocation to it
 
 
 def prepare_photos(db: Session, limit: int = 60) -> tuple[int, int]:
