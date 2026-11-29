@@ -1043,9 +1043,9 @@ ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;               
   The product page (`buying/product.html`) has the rooms table at the top beside the design, with what to order under it,
   and the quotes as one comparison table (`table.qcmp`, a `tbody.qtr` per quote with `id="quote-<id>"`, its Rooms / Edit
   folds in `tr.qt-more`; cards on a phone); the buttons say Choose. The item's status is a badge with "Set it by hand"
-  (`details.status-hand`) holding the select; a new item posts To buy. Payments (`payments.html`) is a report: To pay,
-  order by order (`#due`, linking to `/orders/<o>#payments`), by supplier, all payments, and the free-standing form folded
-  (`#record`). The quotation preview is a wizard (`#qi-steps`; `step(n)` in its script, `body.qi-wiz` / `body.qi-step3`):
+  (`details.status-hand`) holding the select; a new item posts To buy. Payments (`payments.html`) is a report in tabs (`?tab=`): By supplier
+  (default; `details.ps-card#sup-<id>` per supplier, figures in the summary), To pay by order (`#due`), All payments
+  (`#all`); the record form is its own page (`payment_new.html`, `/payments/new?supplier=`, `#record`). The quotation preview is a wizard (`#qi-steps`; `step(n)` in its script, `body.qi-wiz` / `body.qi-step3`):
   step 2 the lines, step 3 The document (first, `order:-1`), the simulation and Save; an `err` opens it on step 3; no
   JavaScript = one page as before. The saved quotation has Choose per room (`#choices`) and, under Adjust this quotation
   (`#advanced`, tabs), What it comes to now and Products and variants. Breadcrumbs say Sourcing for the Buying pages.

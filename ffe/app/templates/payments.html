@@ -1,32 +1,100 @@
 {% extends "base.html" %}
 {% from "_sections.html" import section_tabs %}
-{% from "_pay_amount.html" import pay_amount with context %}
 {% block title %}Payments · {{ p.name }} · {{ APP_NAME }}{% endblock %}
 {% block content %}
-{% from "_alloc.html" import alloc_table with context %}
 <div class="page-head">
   <div>
     <div class="crumbs"><a href="/">Projects</a><svg class="ic"><use href="#i-chevron-right"/></svg><a href="/p/{{ p.id }}">{{ p.name }}</a></div>
     <h1>Payments <span class="h-note">{{ pays|length }} recorded</span></h1>
-    <p class="sub">What is paid and what is still owed. Record a payment on its order.</p>
+    <p class="sub">What is paid to each supplier and what is still owed on its orders.</p>
   </div>
+  <div class="actions"><a class="btn" href="/p/{{ p.id }}/payments/new"><svg class="ic"><use href="#i-card"/></svg>Record a payment</a></div>
 </div>
 {{ section_tabs(p, 'orders', 'payments') }}
 {% if ok %}<div class="alert">{{ ok }}</div>{% endif %}
 {% if err %}<div class="alert err">{{ err }}</div>{% endif %}
 
-<div class="grid g3">
+<div class="grid g4">
   <div class="kpi"><div class="v">{{ s.ordered|cur }}</div><div class="l">on confirmed orders</div><svg class="ic"><use href="#i-file"/></svg></div>
   <div class="kpi"><div class="v">{{ s.paid|cur_main }}</div><div class="l">paid · {{ s.paid|cur_other }}</div><svg class="ic"><use href="#i-check"/></svg></div>
-  <div class="kpi accent"><div class="v">{{ s.to_pay|cur }}</div><div class="l">still to pay on orders{% if s.credit > 0.005 %} · <b>{{ s.credit|cur_txt }} credit</b> with suppliers, not allocated yet{% endif %}</div><svg class="ic"><use href="#i-card"/></svg></div>
+  <div class="kpi accent"><div class="v">{{ s.to_pay|cur }}</div><div class="l">still to pay on orders</div><svg class="ic"><use href="#i-card"/></svg></div>
+  <div class="kpi"><div class="v">{{ s.credit|cur }}</div><div class="l">credit with suppliers, not allocated to an order yet</div><svg class="ic"><use href="#i-users"/></svg></div>
 </div>
 
 {% set due = ovs|selectattr('o.confirmed')|selectattr('balance', 'gt', 0)|list %}
-<div class="card mt" id="due">
+<nav class="od-tabs mt" aria-label="Payments by supplier, by order or all">
+  <a class="od-tab{{ ' on' if tab == 'suppliers' }}" href="/p/{{ p.id }}/payments"{% if tab == 'suppliers' %} aria-current="page"{% endif %}>By supplier <span class="n">{{ cards|length }}</span></a>
+  <a class="od-tab{{ ' on' if tab == 'orders' }}" href="/p/{{ p.id }}/payments?tab=orders"{% if tab == 'orders' %} aria-current="page"{% endif %}>To pay, by order <span class="n">{{ due|length }}</span></a>
+  <a class="od-tab{{ ' on' if tab == 'all' }}" href="/p/{{ p.id }}/payments?tab=all"{% if tab == 'all' %} aria-current="page"{% endif %}>All payments <span class="n">{{ pays|length }}</span></a>
+</nav>
+
+{% if tab == 'suppliers' %}
+<div id="suppliers">
+{% for c in cards %}{% set r = c.r %}
+<details class="card fold ps-card" id="sup-{{ c.id }}">
+  <summary>
+    <h2 class="mb-0 ps-name">{{ c.name }}</h2>
+    <div class="ps-figs">
+      <span><span class="l">On orders</span><b>{{ r.ordered|cur_both }}</b></span>
+      <span><span class="l">Paid</span><b>{{ r.paid|cur_both }}</b></span>
+      <span><span class="l">Credit</span><b>{% if r.credit > 0.005 %}{{ r.credit|cur_both }}{% else %}<span class="muted">—</span>{% endif %}</b></span>
+      <span class="ps-due"><span class="l">To pay</span><b>{{ r.balance|cur_both }}</b></span>
+    </div>
+    <a class="btn sm sec ps-rec" href="/p/{{ p.id }}/payments/new?supplier={{ c.id }}"><svg class="ic"><use href="#i-card"/></svg>Record a payment</a>
+  </summary>
+  <div class="mt">
+    <h3 class="ps-h">Orders <span class="small muted">{{ c.ovs|length }}</span> · <a class="small" href="/suppliers/{{ c.id }}?project={{ p.id }}">Supplier page</a></h3>
+    {% if c.ovs %}
+    <div class="tbl"><table>
+      <thead><tr><th>Order</th><th>Stage</th><th class="num">Total</th><th class="num">Paid</th><th class="num">To pay</th></tr></thead>
+      <tbody>{% for ov in c.ovs %}
+      <tr><td class="nowrap"><a class="b" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments">{{ ov.ref }}</a>{% if not ov.o.confirmed %} <span class="small muted">draft</span>{% endif %}</td>
+        <td><span class="badge" style="--c:{{ ORDER_COLORS[ov.stage] }}">{{ ov.stage }}</span></td>
+        <td class="num">{{ ov.total|cur_both(2) }}</td><td class="num">{{ ov.paid|cur_both(2) }}</td>
+        <td class="num b">{{ (ov.balance if ov.balance > 0 else 0)|cur_both(2) }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted small">No order with this supplier yet.</p>{% endif %}
+    <h3 class="ps-h mt">Payments <span class="small muted">{{ c.pays|length }}</span></h3>
+    {% if c.pays %}
+    <div class="tbl"><table>
+      <thead><tr><th>Date</th><th>Paid for</th><th>Type</th><th class="num">Amount</th><th>Reference</th><th></th></tr></thead>
+      <tbody>{% for pay in c.pays %}
+      <tr><td class="nowrap">{{ pay.paid_on.strftime('%d %b %Y') if pay.paid_on else '' }}</td>
+        <td class="pay-for">{% for a in pay.allocations %}<a class="pill pay-al" href="/p/{{ p.id }}/orders/{{ a.order_id }}#payments"><b>{{ refs.get(a.order_id, 'Order') }}</b>{% if pay.allocations|length > 1 or pay.credit > 0.005 %} {{ a.amount|cur_txt(2) }}{% endif %}</a> {% endfor %}{% if pay.credit > 0.005 %}<span class="pill pay-credit" title="Not allocated to an order yet: credit with the supplier">credit {{ pay.credit|cur_txt(2) }}</span>{% endif %}</td>
+        <td><span class="pill">{{ pay.kind }}</span></td>
+        <td class="num b">{{ pay.amount|cur_both(2) }}</td>
+        <td class="small">{{ pay.reference }}</td>
+        <td class="right"><a class="btn sm sec" href="/p/{{ p.id }}/payments/{{ pay.id }}/allocate?next=/p/{{ p.id }}/payments%23sup-{{ c.id }}">Allocate</a></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted small mb-0">No payment to this supplier yet.</p>{% endif %}
+  </div>
+</details>
+{% else %}
+<div class="card"><p class="muted mb-0">No supplier to pay yet: buy from a shop and put it on an order. <a href="#help">How payments work</a></p></div>
+{% endfor %}
+{% if cards|length > 1 %}
+<div class="card ps-total">
+  <b class="ps-name">Total · {{ cards|length }} suppliers</b>
+  <div class="ps-figs">
+    <span><span class="l">On orders</span><b>{{ cards|sum(attribute='r.ordered')|cur_both }}</b></span>
+    <span><span class="l">Paid</span><b>{{ cards|sum(attribute='r.paid')|cur_both }}</b></span>
+    <span><span class="l">Credit</span><b>{{ cards|sum(attribute='r.credit')|cur_both }}</b></span>
+    <span class="ps-due"><span class="l">To pay</span><b>{{ cards|sum(attribute='r.balance')|cur_both }}</b></span>
+  </div>
+  <span class="btn sm sec ps-rec ps-sp" aria-hidden="true"><svg class="ic"><use href="#i-card"/></svg>Record a payment</span>
+</div>
+{% endif %}
+</div>
+{% endif %}
+
+{% if tab == 'orders' %}
+<div class="card" id="due">
   <h2>To pay, order by order <span class="h-note">{{ due|length }}</span></h2>
   {% if due %}
   <div class="tbl"><table>
-    <thead><tr><th>Order</th><th>Shop</th><th>Stage</th><th>Ready by</th><th class="num">Order total</th><th class="num">Paid</th><th class="num">To pay</th><th></th></tr></thead>
+    <thead><tr><th>Order</th><th>Shop</th><th>Stage</th><th>Ready by</th><th class="num">Order total</th><th class="num">Paid</th><th class="num">To pay</th></tr></thead>
     <tbody>
     {% for ov in due %}
     <tr>
@@ -37,44 +105,21 @@
       <td class="num">{{ ov.total|cur_both(2) }}</td>
       <td class="num">{{ ov.paid|cur_both(2) }}</td>
       <td class="num b">{{ ov.balance|cur_both(2) }}</td>
-      <td class="right"><a class="btn sm" href="/p/{{ p.id }}/orders/{{ ov.o.id }}#payments"><svg class="ic"><use href="#i-card"/></svg>Record a payment</a></td>
     </tr>
     {% endfor %}
     </tbody>
     <tfoot><tr class="pay-total"><td colspan="4" class="b">Total · {{ due|length }} order{{ 's' if due|length != 1 }}</td>
       <td class="num b">{{ due|sum(attribute='total')|cur_both(2) }}</td><td class="num b">{{ due|sum(attribute='paid')|cur_both(2) }}</td>
-      <td class="num b">{{ due|sum(attribute='balance')|cur_both(2) }}</td><td></td></tr></tfoot>
+      <td class="num b">{{ due|sum(attribute='balance')|cur_both(2) }}</td></tr></tfoot>
   </table></div>
   {% else %}<p class="muted small mb-0">Nothing to pay on a confirmed order.</p>{% endif %}
 </div>
 
 
-<div class="card">
-  <h2>By supplier</h2>
-  <div class="tbl"><table>
-    <thead><tr><th>Supplier</th><th class="num">Bought</th><th class="num">On orders</th><th class="num">Paid</th><th class="num">Credit</th><th class="num">To pay</th></tr></thead>
-    <tbody>
-    {% for r in s.by_sup %}
-    <tr>
-      <td>{% if r.key %}<a href="/suppliers/{{ r.key }}?project={{ p.id }}">{{ r.label }}</a>{% else %}<span class="muted">{{ r.label }}</span>{% endif %}</td>
-      <td class="num">{{ r.bought|cur_both }}</td>
-      <td class="num">{{ r.ordered|cur_both }}</td>
-      <td class="num">{{ r.paid|cur_both }}</td>
-      <td class="num">{% if r.credit > 0.005 %}{{ r.credit|cur_both }}{% else %}<span class="muted">—</span>{% endif %}</td>
-      <td class="num b">{{ r.balance|cur_both }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6" class="muted center">No items yet, so nothing to pay for.</td></tr>
-    {% endfor %}
-    </tbody>
-    {% if s.by_sup|length > 1 %}<tfoot><tr class="pay-total"><td class="b">Total · {{ s.by_sup|length }} suppliers</td>
-      <td class="num b">{{ s.by_sup|sum(attribute='bought')|cur_both }}</td><td class="num b">{{ s.by_sup|sum(attribute='ordered')|cur_both }}</td>
-      <td class="num b">{{ s.by_sup|sum(attribute='paid')|cur_both }}</td><td class="num b">{{ s.by_sup|sum(attribute='credit')|cur_both }}</td><td class="num b">{{ s.by_sup|sum(attribute='balance')|cur_both }}</td></tr></tfoot>{% endif %}
-  </table></div>
-</div>
+{% endif %}
 
+{% if tab == 'all' %}
 <div class="card" id="all">
-  <h2>All payments</h2>
   <div class="tbl"><table>
     <thead><tr><th>Date</th><th>Supplier</th><th>Paid for</th><th>Type</th><th class="num">Amount</th><th>Reference</th><th>Note</th><th>Receipt</th><th></th></tr></thead>
     <tbody>
@@ -92,27 +137,12 @@
         <form method="post" action="/p/{{ p.id }}/payments/{{ pay.id }}/delete" class="inline" data-confirm="Delete this payment? Its receipt is deleted and the paid total of the supplier{% if pay.allocations %} and of {{ pay.allocations|length }} order{{ 's' if pay.allocations|length != 1 }}{% endif %} goes down."><button class="btn icon danger" title="Delete payment" aria-label="Delete payment"><svg class="ic"><use href="#i-trash"/></svg></button></form></td>
     </tr>
     {% else %}
-    <tr><td colspan="9" class="muted center">No payments recorded yet. Record each one on its order. <a href="#help">How payments work</a></td></tr>
+    <tr><td colspan="9" class="muted center">No payments recorded yet. <a href="/p/{{ p.id }}/payments/new">Record a payment</a> · <a href="#help">How payments work</a></td></tr>
     {% endfor %}
     </tbody>
     {% if pays %}<tfoot><tr class="pay-total"><td colspan="4" class="b">Total · {{ pays|length }} payment{{ 's' if pays|length != 1 }}</td>
       <td class="num b">{{ pays|sum(attribute='amount')|cur_both(2) }}</td><td colspan="4"></td></tr></tfoot>{% endif %}
   </table></div>
 </div>
-<details class="card fold" id="record"{{ ' open' if err or not pays }}>
-  <summary><h2 class="mb-0">Record a payment</h2><span class="small muted">One transfer to a supplier, with its receipt; then share it between the supplier's orders.</span></summary>
-<form method="post" enctype="multipart/form-data" class="mt" data-pay data-alloc data-recent="{{ recent|tojson|forceescape }}" data-rate="{{ p.rate or 1 }}">
-  <div class="grid stack g3">
-    <div><label>Supplier</label><select name="supplier_id" class="in" required><option value="">Choose the supplier you paid</option>{% for sp in suppliers %}<option value="{{ sp.id }}">{{ sp.name }}</option>{% endfor %}</select></div>
-    <div><label>Date</label><input class="in" type="date" name="paid_on" value="{{ today }}"></div>
-    {{ pay_amount() }}
-    <div><label>Type</label><select name="kind" class="in">{% for k in PAYMENT_KINDS %}<option>{{ k }}</option>{% endfor %}</select></div>
-    <div><label>Reference</label><input class="in" type="text" name="reference" placeholder="Receipt no., bank ref"></div>
-    <div><label>Receipt photo</label><input type="file" name="receipt" accept="image/*" capture="environment"><div class="filehint help"></div></div>
-    <div class="span2"><label>Note</label><input class="in" type="text" name="note" placeholder="What this payment covers"></div>
-  </div>
-  {{ alloc_table(sup_orders, suppliers, 'typed') }}
-  <div class="row mt"><button class="btn"><svg class="ic"><use href="#i-check"/></svg>Record payment</button></div>
-</form>
-</details>
+{% endif %}
 {% endblock %}

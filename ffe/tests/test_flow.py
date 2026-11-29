@@ -80,7 +80,7 @@ def flow(c):
     db.commit(); db.close()
     # payment
     r=c.post(f"/p/{pid}/payments", data={"supplier_id":sup.id,"paid_on":"2026-10-05","amount":"5000","kind":"Deposit","reference":"TT123","currency":"CNY"}, files={"receipt":("r.jpg",img("green"),"image/jpeg")}, follow_redirects=False)
-    r=c.get(f"/p/{pid}/payments"); assert "5,000" in r.text
+    r=c.get(f"/p/{pid}/payments?tab=all"); assert "5,000" in r.text
     # supplier link
     r=c.post(f"/p/{pid}/suppliers/{sup.id}/link", data={"action":"create"}, follow_redirects=False)
     r=c.get(f"/suppliers/{sup.id}?project={pid}"); tok=re.search(r"/s/([A-Za-z0-9_\-]+)", r.text).group(1); print("token", tok)
@@ -1677,7 +1677,9 @@ def flow(c):
     assert "more%20than%20its%20total" in r.headers["location"] and _pays()==1  # the Payments page checks the same
     assert _od.pay_amount(SessionLocal().get(_P,pid_o), 10, "USD")==round(10*_rt7, 2)  # dollars stored as yuan at the rate
     h=c.get(f"/p/{pid_o}/payments?err=x").text; assert '<div class="alert err">x</div>' in h and "<title>Payments · " in h and "<details" not in h.split("<title>")[1].split("</title>")[0]
-    h=c.get(f"/p/{pid_o}/payments").text; assert f'name="alloc_{oid}"' in h and f'data-sup="{ts}"' in h and "On orders" in h and "KH-001" in h.split("All payments")[1] and 'name="supplier_id" class="in" required' in h
+    h=c.get(f"/p/{pid_o}/payments").text; assert "On orders" in h and f'id="sup-{ts}"' in h and f"/payments/new?supplier={ts}" in h and "KH-001" in h.split(f'id="sup-{ts}"')[1] and "alloc_" not in h  # one folded card per supplier, the form on its own page
+    h=c.get(f"/p/{pid_o}/payments/new?supplier={ts}").text; assert f'name="alloc_{oid}"' in h and f'data-sup="{ts}"' in h and 'name="supplier_id" class="in" required' in h and f'<option value="{ts}" selected>' in h
+    assert "KH-001" in c.get(f"/p/{pid_o}/payments?tab=all").text.split('id="all"')[1]
     c.post(f"/p/{pid_o}/payments", data={"order_id":str(oid),"supplier_id":str(ls),"paid_on":"2026-10-15","amount":"3942.72","kind":"Balance","reference":"BANK2","currency":"CNY"}, follow_redirects=False)
     db=SessionLocal(); pay2=db.query(_Pay).filter(_Pay.order_id==oid, _Pay.kind=="Balance").one(); assert pay2.supplier_id==ts; pay2=pay2.id; db.close()  # the order's shop, not the one picked
     assert _sts(tile_bed)==["Paid","Paid","Shipped"] and c.get(f"/p/{pid_o}/buying?stage=Paid").text.count('class="bu-card"')==2  # the stage reads the order
@@ -1711,8 +1713,8 @@ def flow(c):
     h=c.get(f"/p/{pid_o}/items?view=table").text
     assert 'aria-label="Design"' in h and 'class="btn sec sm sel-toggle"' in h and "Shop chosen" in h and ">Quoted</span>" not in h and 'value="Quoted"' in h  # the filter still sends the stored value
     assert 'aria-label="Orders"' in c.get(f"/p/{pid_o}/payments").text and 'aria-label="Sourcing"' in c.get(f"/p/{pid_o}/buying").text
-    h=c.get(f"/p/{pid_o}/payments").text; assert 'id="due"' in h and f'/orders/{oid}#payments' in h and 'id="record"' in h  # what is owed, order by order; the form folded
-    assert h.count('class="pay-total"')>=2 and "Order total" in h and ">Amount</th>" in h  # totals under the money tables
+    h=c.get(f"/p/{pid_o}/payments?tab=orders").text; assert 'id="due"' in h and f'/orders/{oid}"' in h and "Record a payment</a></td>" not in h and 'href="/p/%d/payments/new"' % pid_o in h  # what is owed, order by order; one Record a payment button above
+    assert 'class="pay-total"' in h and "Order total" in h; h2=c.get(f"/p/{pid_o}/payments?tab=all").text; assert 'class="pay-total"' in h2 and ">Amount</th>" in h2  # totals under the money tables
     from app.common import html_both as _hb
     from types import SimpleNamespace as _NSp
     assert str(_hb(_NSp(show_currency="USD", rate=7.1), 7100, 2))=='$1,000.00<span class="usd">¥7,100.00</span>'  # USD mode: the CNY under it, the stored figure
@@ -1981,15 +1983,15 @@ def flow(c):
     # one payment to a supplier, shared between its orders: the rest is credit; the split can change later; never more than paid
     from app.models import PaymentAllocation as _PA, SchemaMark as _SM
     db=SessionLocal(); _sdp=db.get(_O,_so).supplier_id; _paid0={o_: _bz.Ledger(db.get(_P,pid_o)).paid.get(o_,0) for o_ in (_so,_so2)}; db.close()
-    h=c.get(f"/p/{pid_o}/payments").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Split oldest first" in h
+    h=c.get(f"/p/{pid_o}/payments/new").text; assert f'name="alloc_{_so}"' in h and f'name="alloc_{_so2}"' in h and "Split oldest first" in h
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit",f"alloc_{_so}":"260"}, follow_redirects=False)
-    assert "err=" in r.headers["location"] and "more%20than%20the%20payment" in r.headers["location"]  # more than paid: refused
+    assert "err=" in r.headers["location"] and "more%20than%20the%20payment" in r.headers["location"] and f"/payments/new?supplier={_sdp}&err=" in r.headers["location"]  # more than paid: refused, back on the form with the supplier
     r=c.post(f"/p/{pid_o}/payments", data={"supplier_id":str(_sdp),"amount":"200","currency":"CNY","paid_on":"2026-12-01","kind":"Deposit","reference":"SPLIT1",f"alloc_{_so}":"100",f"alloc_{_so2}":"50","sure":"1"}, follow_redirects=False)
-    assert "ok=" in r.headers["location"] and "credit" in urllib.parse.unquote(r.headers["location"]), r.headers["location"]
+    assert "ok=" in r.headers["location"] and "credit" in urllib.parse.unquote(r.headers["location"]) and "/payments?tab=all&ok=" in r.headers["location"], r.headers["location"]
     db=SessionLocal(); _sp=db.query(_Pay).filter(_Pay.reference=="SPLIT1").one(); _spid=_sp.id; led=_bz.Ledger(db.get(_P,pid_o))
     assert _sp.order_id is None and _sp.allocated==150 and _sp.credit==50 and round(led.paid.get(_so,0)-_paid0[_so],2)==100 and round(led.paid.get(_so2,0)-_paid0[_so2],2)==50; db.close()
     h=c.get(f"/p/{pid_o}/orders/{_so}").text.split('id="payments"')[1]; assert "of the ¥200.00" in h and "Change the split" in h
-    h=c.get(f"/p/{pid_o}/payments").text; assert "credit ¥50.00" in h and f"/payments/{_spid}/allocate" in h
+    h=c.get(f"/p/{pid_o}/payments?tab=all").text; assert "credit ¥50.00" in h and f"/payments/{_spid}/allocate" in h
     assert f'value="100"' in c.get(f"/p/{pid_o}/payments/{_spid}/allocate").text
     r=c.post(f"/p/{pid_o}/payments/{_spid}/allocate", data={f"alloc_{_so}":"180",f"alloc_{_so2}":"50"}, follow_redirects=False); assert "err=" in r.headers["location"]
     r=c.post(f"/p/{pid_o}/payments/{_spid}/allocate", data={f"alloc_{_so}":"200",f"alloc_{_so2}":""}, follow_redirects=False); assert "ok=" in r.headers["location"]
@@ -2205,7 +2207,7 @@ def flow(c):
     # payment types; the import adds a category it brings; a new project copies another's lists
     db=P_(); pk=[e.id for e in _ls.entries(db.get(_P,pid_l),"payment") if e.name=="Other"][0]; db.close()
     c.post(f"/p/{pid_l}/lists/payment/{pk}", data={"name":"Freight"}, follow_redirects=False)
-    assert ">Freight</option>" in c.get(f"/p/{pid_l}/payments").text
+    assert ">Freight</option>" in c.get(f"/p/{pid_l}/payments/new").text
     r=c.post("/projects/new", data={"client_name":"M","name":"Copy House","rate":"7","lists_from":str(pid_l)}, follow_redirects=False); pid_m=int(r.headers["location"].split("/")[-1])
     db=P_(); pm=db.get(_P,pid_m); assert "20GP" in _ls.ship_modes(pm) and "Freight" in _ls.payment_kinds(pm) and pm.deposit_pct==40.0 and "pair" in _ls.units(pm); db.close()
     r=c.post(f"/p/{pid_m}/lists/copy", data={"source":str(pid_s)}, follow_redirects=False); assert "added%20from" in r.headers["location"] or "already%20have" in r.headers["location"]

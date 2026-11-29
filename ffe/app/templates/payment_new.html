@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_pay_amount.html" import pay_amount with context %}
+{% from "_alloc.html" import alloc_table with context %}
+{% block title %}Record a payment · {{ p.name }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="/">Projects</a><svg class="ic"><use href="#i-chevron-right"/></svg><a href="/p/{{ p.id }}">{{ p.name }}</a><svg class="ic"><use href="#i-chevron-right"/></svg><a href="/p/{{ p.id }}/payments">Payments</a></div>
+    <h1>Record a payment</h1>
+    <p class="sub">One transfer to a supplier, with its receipt; then share it between the supplier's orders. What is not shared stays as credit with the supplier.</p>
+  </div>
+</div>
+{% if err %}<div class="alert err">{{ err }}</div>{% endif %}
+<form method="post" action="/p/{{ p.id }}/payments" enctype="multipart/form-data" class="card" id="record" data-pay data-alloc data-recent="{{ recent|tojson|forceescape }}" data-rate="{{ p.rate or 1 }}">
+  <div class="grid stack g3">
+    <div><label>Supplier</label><select name="supplier_id" class="in" required><option value="">Choose the supplier you paid</option>{% for sp in suppliers %}<option value="{{ sp.id }}"{{ ' selected' if sp.id == chosen }}>{{ sp.name }}</option>{% endfor %}</select></div>
+    <div><label>Date</label><input class="in" type="date" name="paid_on" value="{{ today }}"></div>
+    {{ pay_amount() }}
+    <div><label>Type</label><select name="kind" class="in">{% for k in PAYMENT_KINDS %}<option>{{ k }}</option>{% endfor %}</select></div>
+    <div><label>Reference</label><input class="in" type="text" name="reference" placeholder="Receipt no., bank ref"></div>
+    <div><label>Receipt photo</label><input type="file" name="receipt" accept="image/*" capture="environment"><div class="filehint help"></div></div>
+    <div class="span2"><label>Note</label><input class="in" type="text" name="note" placeholder="What this payment covers"></div>
+  </div>
+  {{ alloc_table(sup_orders, suppliers, 'typed') }}
+  <div class="row mt"><button class="btn"><svg class="ic"><use href="#i-check"/></svg>Record payment</button><a class="btn ghost" href="/p/{{ p.id }}/payments">Cancel</a></div>
+</form>
+{% endblock %}
