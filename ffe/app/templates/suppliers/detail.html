@@ -77,7 +77,7 @@
   <div class="card">
     <div class="row between">
       <h2 class="mb-0">Money</h2>
-      <a class="btn sec sm" href="/p/{{ p.id }}/payments"><svg class="ic"><use href="#i-card"/></svg>Record a payment</a>
+      <a class="btn sec sm" href="/p/{{ p.id }}/payments/new?supplier={{ s.id }}"><svg class="ic"><use href="#i-card"/></svg>Record a payment</a>
     </div>
     <div class="grid g2 mt">
       <div class="kpi"><div class="v">{{ money.committed|cur }}</div><div class="l">bought</div></div>

@@ -2118,7 +2118,7 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .pv-check{background:#FFF4D6;color:#8A5A00;font-size:11px}
 @media (max-width:700px){.tr-stack .pv-tbl tfoot{display:none}.tr-stack .pv-tbl td.who{grid-column:1/-1}}
 /* Orders page: Orders | Later tabs; Later's tick boxes */
-.od-tabs{display:flex;gap:6px;margin:4px 0 16px;border-bottom:1px solid var(--line)}
+.od-tabs{display:flex;gap:6px;margin:4px 0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .od-tab{padding:9px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-weight:600;text-decoration:none;white-space:nowrap}
 .od-tab .n{font-weight:500;font-size:.8rem;color:var(--muted);margin-left:4px}
 .od-tab.on{color:var(--ink);border-bottom-color:var(--accent)}
@@ -2132,3 +2132,15 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .pay-for{min-width:120px}.pay-al{margin:1px 2px 1px 0}.pay-credit{background:#FFF4D6;color:#8A5A00}
 .pay-head{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}.pay-head .l{display:block;font-size:12px;color:var(--muted)}
 .od-pay-of{white-space:normal;max-width:240px;margin-left:auto}
+/* Payments, By supplier: one folded card per supplier, its figures always in view */
+.ps-card>summary{align-items:center;gap:8px 18px}
+.ps-name{flex:1 1 180px}
+.ps-figs{display:flex;flex-wrap:wrap;gap:6px 22px}
+.ps-figs>span{display:flex;flex-direction:column;min-width:90px}
+.ps-figs .l{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.ps-figs b{font-variant-numeric:tabular-nums}
+.ps-figs .ps-due b{color:var(--accent)}
+.ps-h{font-size:.95rem;margin:0 0 6px}
+.ps-total{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-right:46px}
+.ps-sp{visibility:hidden}
+@media(max-width:700px){.ps-figs{gap:6px 14px}.ps-figs>span{min-width:0;flex:1 1 40%}.ps-rec{width:100%;justify-content:center}.ps-sp{display:none}.ps-total{padding-right:20px}}
