@@ -2032,6 +2032,13 @@ def flow(c):
     _ref=SessionLocal().get(_O,_so); _ref=f"{''.join(w[0] for w in SessionLocal().get(_P,pid_o).name.split()[:2]).upper()}"
     _st=pdf_text(c.get(f"/p/{pid_o}/orders/{_so}/stickers.pdf").content); assert "Box 1 of 2" in _st and "Box 2 of 2" in _st and "INSIDE" in _st, _st[:500]
     _pl=pdf_text(c.get(f"/p/{pid_o}/orders/{_so}/packing.pdf").content); assert "Packing list" in _pl and "2 boxes" in _pl and "18.5" in _pl, _pl[:500]
+    # Orders › Packing: the order with boxes counts them (its other lines fall back to their estimate), the rest wait
+    h=c.get(f"/p/{pid_o}/orders?tab=packing").text; _pkb=h.split('class="pk-board"')[1].split("</table>")[0]
+    assert 'aria-current="page">Packing' in h and "From packing lists" in h and "Waiting for packing lists" in h and "Waiting for packing details" in h
+    assert f'/orders/{_so}" data-quick' in _pkb and "Packing list" in _pkb and "2 boxes listed" in _pkb and "pay-total" in _pkb
+    from app import packing_plan as _ppm
+    db=SessionLocal(); _pp=db.get(_P,pid_o); _bd=_ppm.board(_pp, _od.views(_pp, _bz.Ledger(_pp))); _r=[x for x in _bd["rows"] if x["ov"].o.id==_so][0]
+    assert _r["boxes"]==2 and _r["basis"].startswith("list") and _r["list_kg"]==37 and _r["kg"]>=37 and all(x["ov"].o.id!=_so for x in _bd["no_list"]) and _bd["cbm"]==round(sum(x["cbm"] for x in _bd["rows"]),2); db.close()
     r=c.post(f"/p/{pid_o}/orders/{_so}/packing", data={"data":_b64.b64encode(_filled).decode(),"apply":"1"}, follow_redirects=False)
     db=SessionLocal(); assert db.query(_Ct).filter(_Ct.order_id==_so).count()==2; db.close()  # a new upload replaces them, no doubles
     _ps.cell(_rows[0],7).value="first"; _buf=io.BytesIO(); _pw.save(_buf)

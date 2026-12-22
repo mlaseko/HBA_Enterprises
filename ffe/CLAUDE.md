@@ -171,7 +171,7 @@ app/packing_list.py    the shop's packing list per order: workbook(p, o, ref) (b
 app/packing_plan.py    the packing estimate: known(p, views) → Spec per product (ProductPacking row, else from_lines() of its quotation
                        lines: totals back to one box with a pack, else per unit), line(v, spec) (boxes / m³ / kg), simulate(p, ov) → Sim
                        (rows, cbm, kg, known, share, fit(): shipping.fits + % full by volume / weight, packed = the packing list's boxes),
-                       overview(p, ovs) (confirmed orders, Shipments #planned); the shop's Excel: workbook / read → DetailPlan / apply
+                       overview(p, ovs) (confirmed orders, Shipments #planned); board(p, ovs) (the Orders page's Packing tab, `?tab=packing`, `buying/_packing_board.html`: per confirmed order `basis` list | list+estimate | list+missing | estimate | partial | none, the saved boxes' m³ / kg plus the estimate of the lines no box names (in proportion to their quantity), totals, fit, `no_details` / `no_list` waiting lists); the shop's Excel: workbook / read → DetailPlan / apply
                        (source "shop"); save_estimate (source "estimate", clear=1)
 app/pdf/boxes.py       stickers() (A4, 2 × 3, English + Chinese) and packing_list() (装箱单) of an order's boxes; Chinese text uses
                        theme.CJK / zh() (a subset font: tools/make_cjk_font.py rebuilds it, the suite checks every character is in it)

@@ -16,10 +16,13 @@
 {% if err %}<div class="alert err">{{ err }}</div>{% endif %}
 
 {% set later_total = ready|sum(attribute='total') %}
-<nav class="od-tabs" aria-label="Orders or later">
+<nav class="od-tabs" aria-label="Orders, later or packing">
   <a class="od-tab{{ ' on' if tab == 'orders' }}" href="/p/{{ p.id }}/orders"{% if tab == 'orders' %} aria-current="page"{% endif %}>Orders <span class="n">{{ ovs|length }}</span></a>
   <a class="od-tab{{ ' on' if tab == 'later' }}" href="/p/{{ p.id }}/orders?tab=later"{% if tab == 'later' %} aria-current="page"{% endif %}>Later <span class="n">{{ ready|length }}{% if ready %} · {{ later_total|cur_txt }}{% endif %}</span></a>
+  <a class="od-tab{{ ' on' if tab == 'packing' }}" href="/p/{{ p.id }}/orders?tab=packing"{% if tab == 'packing' %} aria-current="page"{% endif %}>Packing</a>
 </nav>
+
+{% if tab == 'packing' %}{% include "buying/_packing_board.html" %}{% endif %}
 
 {% if tab == 'orders' %}
 <div class="grid g4 kpis od-kpis">
@@ -29,7 +32,7 @@
   <div class="kpi gold"><svg class="ic"><use href="#i-file"/></svg><div class="v">{{ money.drafts|cur }}</div><div class="l">In draft orders</div><div class="d">{% set nd = ovs|rejectattr('o.confirmed')|list|length %}{{ nd }} draft{{ 's' if nd != 1 }} to confirm</div></div>
 </div>
 
-{% else %}
+{% elif tab == 'later' %}
 {% if ready %}
 <section class="bu-sec" id="later"><span id="ready"></span>
   <div class="bu-sec-head"><div><h2>Later <span class="n">{{ ready|length }}</span></h2><p class="small muted">Kept for a next order: the shop and price stay. {{ ready|sum(attribute='total')|cur_txt }} still to order.</p></div></div>

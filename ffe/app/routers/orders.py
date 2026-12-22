@@ -64,7 +64,13 @@ def orders_page(request: Request, p: Project = Depends(get_project), db: Session
                  balance=round(sum(max(ov.balance, 0) for ov in confirmed), 2), drafts=round(sum(ov.total for ov in ovs if not ov.o.confirmed), 2))
     return render(request, "buying/orders.html", p=p, ovs=ovs, ready=od.unordered(p, led, ovs), money=money,
                   by_stage=[(s, [ov for ov in ovs if ov.stage == s]) for s in od.STAGES], STAGE_COLORS=od.STAGE_COLORS,
-                  STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], tab="later" if tab == "later" else "orders")
+                  STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], tab=tab if tab in ("later", "packing") else "orders",
+                  pk=_packing_board(p, ovs) if tab == "packing" else None)
+
+
+def _packing_board(p: Project, ovs: list) -> dict:
+    from .. import packing_plan as pp
+    return pp.board(p, ovs)
 
 
 @router.post("/p/{project_id}/orders/new")
