@@ -197,8 +197,9 @@ def _box_codes(c) -> set[str]:
 def board(p: Project, ovs: list) -> dict:
     """The Orders page's Packing tab: every confirmed order's boxes, m³ and kg. An order's packing list (its saved boxes)
     replaces its estimate; the room lines the list leaves out fall back to their product's estimate (in proportion to their
-    quantity). Without a list, the products' estimates (the shop's details, yours, the quotation's). Plus what is still
-    awaited from the shops: packing details (products with no figures) and packing lists."""
+    quantity). Without a list, the products' estimates: the shop's packing details or yours, never the quotation's figures
+    (counted as none; `from_quote` says how many had only those). Rows sorted: packing list first, then estimate, partial,
+    nothing yet. Plus what is still awaited from the shops: packing details (products with no figures) and packing lists."""
     from .packing_list import order_boxes
     orders = [ov for ov in ovs if ov.o.confirmed]
     specs = known(p, [v for ov in orders for v in ov.lines])
@@ -207,8 +208,11 @@ def board(p: Project, ovs: list) -> dict:
         sim = simulate(p, ov, specs)
         boxes = order_boxes(p, ov.o)
         packed = set().union(*(_box_codes(c) for c in boxes)) if boxes else set()
-        est_boxes, est_cbm, est_kg, unknown, unpacked, sources = 0, 0.0, 0.0, [], [], set()
+        est_boxes, est_cbm, est_kg, unknown, unpacked, sources, from_quote = 0, 0.0, 0.0, [], [], set(), 0
         for r in sim.rows:
+            if r["spec"] is not None and r["spec"].source == "quote":  # the quotation's figures are not counted here
+                r = dict(r, spec=None, cbm=None, kg=None, boxes=None, missing=["size", "weight"])
+                from_quote += 1
             lines = r["view"]["lines"]
             todo = [i for i in lines if i.code.upper() not in packed]
             if not todo:
@@ -233,8 +237,10 @@ def board(p: Project, ovs: list) -> dict:
                          est_boxes=est_boxes, est_cbm=round(est_cbm, 3), est_kg=round(est_kg, 1),
                          n_boxes=len(boxes) + est_boxes, cbm=round(list_cbm + est_cbm, 2), kg=round(list_kg + est_kg, 1),
                          unknown=unknown, unpacked=unpacked, products=len(sim.rows),
-                         known=len(sim.rows) - len([r for r in unknown if r["spec"] is None]),
+                         known=len(sim.rows) - len([r for r in unknown if r["spec"] is None]), from_quote=from_quote,
                          sources=sorted(SOURCES.get(x, x) for x in sources)))
+    order = ["list", "list+estimate", "list+missing", "estimate", "partial", "none"]
+    rows.sort(key=lambda r: (order.index(r["basis"]), r["ov"].o.number))
     cbm = round(sum(r["cbm"] for r in rows), 2)
     kg = round(sum(r["kg"] for r in rows), 1)
     from_list = round(sum(r["list_cbm"] for r in rows), 2)
