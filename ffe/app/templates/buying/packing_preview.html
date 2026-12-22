@@ -24,7 +24,7 @@
     <thead><tr><th>Box</th><th>Rooms</th><th>Inside</th><th>Size cm</th><th class="num">kg</th><th>Notes</th></tr></thead>
     <tbody>{% for b in plan.boxes %}<tr>
       <td class="b">{{ b.no }}</td><td class="small b">{{ b.rooms|join(' + ') }}</td>
-      <td><b class="small">{{ b.codes|join(', ') }}</b><div class="small muted">{{ b.names|join(' · ') }}{% if b.shared_by > 1 %} (one of {{ b.shared_by }} boxes){% endif %}</div></td>
+      <td><div class="small">{% for ln in b.lines %}<span class="pk-in"><b>{{ b.codes[loop.index0] }}</b> {{ ln }}</span>{{ ' · ' if not loop.last }}{% endfor %}</div></td>
       <td class="small">{% if b.length and b.width and b.height %}{{ b.length|num(1) }} × {{ b.width|num(1) }} × {{ b.height|num(1) }}{% else %}<span class="muted">—</span>{% endif %}</td>
       <td class="num small">{{ b.kg|num(1) if b.kg else '—' }}</td><td class="small muted">{{ b.notes|join(' · ') }}</td></tr>{% endfor %}</tbody>
   </table></div>

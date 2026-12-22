@@ -2019,11 +2019,15 @@ def flow(c):
     _ps.append(["ZZ-99","","Not ours","",1,"pcs","3"])
     _buf=io.BytesIO(); _pw.save(_buf); _filled=_buf.getvalue()
     r=c.post(f"/p/{pid_o}/orders/{_so}/packing", files={"file":("filled.xlsx",_filled,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
-    _pv=r.text[r.text.find('page-head'):][:3000]; assert r.status_code==200 and "Save 2 boxes" in r.text and "ZZ-99" in r.text and ("not packed</b>" in r.text)==(len(_ocodes)>1), (_ocodes, r.text[r.text.find('name="apply"'):][:500])
+    _pv=r.text[r.text.find('page-head'):][:3000]; assert r.status_code==200 and "Save 2 boxes" in r.text and 'class="pk-in"' in r.text and "ZZ-99" in r.text and ("not packed</b>" in r.text)==(len(_ocodes)>1), (_ocodes, r.text[r.text.find('name="apply"'):][:500])
     db=SessionLocal(); assert db.query(_Ct).filter(_Ct.order_id==_so).count()==0; db.close()  # nothing saved by the preview
     r=c.post(f"/p/{pid_o}/orders/{_so}/packing", data={"data":_b64.b64encode(_filled).decode(),"apply":"1"}, follow_redirects=False); assert "ok=" in r.headers["location"], r.headers["location"]
     db=SessionLocal(); _cts=db.query(_Ct).filter(_Ct.order_id==_so).order_by(_Ct.box_no).all()
     assert [x.box_no for x in _cts]==[1,2] and all(_ps.cell(_rows[0],1).value in x.item_codes for x in _cts) and _cts[0].length_cm==60 and _cts[0].weight_kg==18.5 and _cts[0].entered_by=="excel"; db.close()
+    assert all(("×" in x.contents or "(part " in x.contents) for x in _cts), [x.contents for x in _cts]  # how many of the line each box holds
+    import types; from app import packing_list as _pkm
+    _it=types.SimpleNamespace(name="Fan", unit="pcs", qty=2); _it2=types.SimpleNamespace(name="Sofa", unit="pcs", qty=1); _it3=types.SimpleNamespace(name="Floor tile", unit="m²", qty=40)
+    assert _pkm.in_box(_it, 0, 1)=="Fan × 2" and _pkm.in_box(_it, 1, 2)=="Fan × 1" and _pkm.in_box(_it2, 2, 3)=="Sofa (part 3 of 3)" and _pkm.in_box(_it3, 0, 1)=="Floor tile × 40 m²" and _pkm.in_box(_it3, 1, 3)=="Floor tile (part 2 of 3 of 40 m²)"
     h=c.get(f"/p/{pid_o}/orders/{_so}").text; assert "2 boxes" in h.split('id="packing"')[1][:300] and f'/orders/{_so}/stickers.pdf"' in h and "At the shop" in h
     _ref=SessionLocal().get(_O,_so); _ref=f"{''.join(w[0] for w in SessionLocal().get(_P,pid_o).name.split()[:2]).upper()}"
     _st=pdf_text(c.get(f"/p/{pid_o}/orders/{_so}/stickers.pdf").content); assert "Box 1 of 2" in _st and "Box 2 of 2" in _st and "INSIDE" in _st, _st[:500]

@@ -228,7 +228,7 @@ TIPS = {
         title="A shop's packing list", anchor="packing",
         what="The boxes the shop described in the packing list you sent it, checked before they are saved.",
         steps=["Read the notes at the top: lines not packed (fine if they come later), codes not on the order, box numbers skipped, boxes without a size or weight.",
-               "Check the boxes: their number, the rooms and codes inside, the size and the weight.",
+               "Check the boxes: their number, the rooms, each code inside with how many of it the box holds (Fan × 1; Sofa (part 1 of 3) for one item in several boxes), the size and the weight. The stickers and the packing list print the same.",
                "<b>Save</b> makes them the order's boxes (replacing the ones listed while they are still at the shop); then print the stickers on the order and send them to the shop."],
         tips=["A box number the app cannot read stops the save: ask the shop to write 3, or 4-6 for one item in several boxes."]),
     "order": dict(

@@ -166,7 +166,7 @@ app/pdf/purchase.py    the internal Purchase schedule (SheetDoc: theme.py withou
                        what to order, shops, prices, stage; the money by shop)
 app/packing_list.py    the shop's packing list per order: workbook(p, o, ref) (bilingual, yellow columns for the shop, hidden meta sheet),
                        read(p, o, ref, data) → Plan (boxes, unpacked, unknown, unreadable, gaps, missing_size, clash, other_order; .ok),
-                       box_numbers("4-6", n), apply(db, p, o, plan) (replaces the order's boxes: Carton.order_id / box_no,
+                       box_numbers("4-6", n), in_box(item, k, n) (what a box holds of a line: "Fan × 1", "Sofa (part 1 of 3)" → Box.lines → Carton.contents, so the preview, stickers and packing list show quantities), apply(db, p, o, plan) (replaces the order's boxes: Carton.order_id / box_no,
                        entered_by "excel"; refused once a box left the shop; shipping.settle)
 app/packing_plan.py    the packing estimate: known(p, views) → Spec per product (ProductPacking row, else from_lines() of its quotation
                        lines: totals back to one box with a pack, else per unit), line(v, spec) (boxes / m³ / kg), simulate(p, ov) → Sim
