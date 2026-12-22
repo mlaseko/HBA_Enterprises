@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -183,6 +184,67 @@ def overview(p: Project, ovs: list) -> dict:
     lines = sum(len(s.rows) for _, s in sims)
     return dict(sims=sims, cbm=cbm, kg=kg, fit=fit(p, cbm, kg), lines=lines, known=sum(s.known for _, s in sims),
                 share=round(100 * value / total) if total else 0, missing=sum(len(s.missing) for _, s in sims))
+
+
+BASIS = {"list": "Packing list", "list+estimate": "Packing list + estimate", "list+missing": "Packing list, some items unknown",
+         "estimate": "Estimate", "partial": "Partial estimate", "none": "Nothing yet"}
+
+
+def _box_codes(c) -> set[str]:
+    return {x.strip().upper() for x in re.split(r"[,;]", c.item_codes or "") if x.strip()}
+
+
+def board(p: Project, ovs: list) -> dict:
+    """The Orders page's Packing tab: every confirmed order's boxes, m³ and kg. An order's packing list (its saved boxes)
+    replaces its estimate; the room lines the list leaves out fall back to their product's estimate (in proportion to their
+    quantity). Without a list, the products' estimates (the shop's details, yours, the quotation's). Plus what is still
+    awaited from the shops: packing details (products with no figures) and packing lists."""
+    from .packing_list import order_boxes
+    orders = [ov for ov in ovs if ov.o.confirmed]
+    specs = known(p, [v for ov in orders for v in ov.lines])
+    rows = []
+    for ov in orders:
+        sim = simulate(p, ov, specs)
+        boxes = order_boxes(p, ov.o)
+        packed = set().union(*(_box_codes(c) for c in boxes)) if boxes else set()
+        est_boxes, est_cbm, est_kg, unknown, unpacked, sources = 0, 0.0, 0.0, [], [], set()
+        for r in sim.rows:
+            lines = r["view"]["lines"]
+            todo = [i for i in lines if i.code.upper() not in packed]
+            if not todo:
+                continue
+            unpacked += [i.code for i in todo]
+            if r["spec"] is None or r["missing"]:
+                unknown.append(r)
+                if r["spec"] is None:
+                    continue
+            sources.add(r["spec"].source)
+            share = 1.0 if len(todo) == len(lines) else (sum(i.qty or 0 for i in todo) / (sum(i.qty or 0 for i in lines) or 1))
+            est_cbm += (r["cbm"] or 0) * share
+            est_kg += (r["kg"] or 0) * share
+            if r["boxes"] is not None:
+                est_boxes += math.ceil(r["boxes"] * share - 1e-6)
+        if boxes:
+            basis = "list" if not unpacked else ("list+missing" if unknown else "list+estimate")
+        else:
+            basis = "none" if len(unknown) == len(sim.rows) else ("partial" if unknown else "estimate")
+        list_cbm, list_kg = round(sum(c.cbm for c in boxes), 3), round(sum(c.weight_kg or 0 for c in boxes), 1)
+        rows.append(dict(ov=ov, sim=sim, basis=basis, label=BASIS[basis], boxes=len(boxes), list_cbm=list_cbm, list_kg=list_kg,
+                         est_boxes=est_boxes, est_cbm=round(est_cbm, 3), est_kg=round(est_kg, 1),
+                         n_boxes=len(boxes) + est_boxes, cbm=round(list_cbm + est_cbm, 2), kg=round(list_kg + est_kg, 1),
+                         unknown=unknown, unpacked=unpacked, products=len(sim.rows),
+                         known=len(sim.rows) - len([r for r in unknown if r["spec"] is None]),
+                         sources=sorted(SOURCES.get(x, x) for x in sources)))
+    cbm = round(sum(r["cbm"] for r in rows), 2)
+    kg = round(sum(r["kg"] for r in rows), 1)
+    from_list = round(sum(r["list_cbm"] for r in rows), 2)
+    late = date.max
+    no_list = sorted([r for r in rows if not r["boxes"]], key=lambda r: (r["ov"].o.ready_date or late, r["ov"].o.number))
+    return dict(rows=rows, cbm=cbm, kg=kg, boxes=sum(r["n_boxes"] for r in rows), from_list=from_list,
+                from_est=round(cbm - from_list, 2), fit=fit(p, cbm, kg),
+                with_list=sum(1 for r in rows if r["boxes"]), nothing=sum(1 for r in rows if r["basis"] == "none"),
+                no_details=[r for r in rows if r["unknown"]], no_list=no_list,
+                drafts=sum(1 for ov in ovs if not ov.o.confirmed))
 
 
 # ---- the shop's packing details: our Excel, filled by the shop, read back ------------------------------------------------

@@ -154,6 +154,27 @@ class Box:
     kg: float = 0.0
     notes: list[str] = field(default_factory=list)
     shared_by: int = 1  # a line spread over n boxes ("1-3"): each box holds 1/n of it
+    lines: list[str] = field(default_factory=list)  # what of each code is in this box: "Fan × 1", "Sofa (part 1 of 3)"
+
+
+def _qty(v) -> str:
+    v = float(v or 0)
+    return f"{v:,.0f}" if abs(v - round(v)) < 1e-9 else f"{v:,.2f}".rstrip("0").rstrip(".")
+
+
+def in_box(it: Item, k: int, n: int) -> str:
+    """How much of a room line one of its n boxes holds (k = 0-based place among them): the whole line in one box
+    ("Fan × 2", "Floor tile × 12.6 m²"), an equal share of whole units when they divide ("Fan × 1" of 2 in 2 boxes), else
+    a part of it ("Sofa (part 1 of 3)", "Floor tile (part 2 of 3 of 40 m²)")."""
+    unit = (it.unit or "").strip()
+    show_unit = "" if unit.lower() in ("pcs", "pc", "set", "sets", "") else f" {unit}"
+    q = float(it.qty or 0)
+    if n <= 1:
+        return f"{it.name} × {_qty(q)}{show_unit}"
+    if q >= n and abs(q / n - round(q / n)) < 1e-9:
+        return f"{it.name} × {_qty(q / n)}{show_unit}"
+    whole = "" if abs(q - 1) < 1e-9 else f" of {_qty(q)}{show_unit}"
+    return f"{it.name} (part {k + 1} of {n}{whole})"
 
 
 @dataclass
@@ -201,11 +222,12 @@ def read(p: Project, o: Order, ref: str, data: bytes) -> Plan:
         if not nos:
             continue
         packed.add(code)
-        for n in nos:
+        for k, n in enumerate(nos):
             b = boxes.setdefault(n, Box(n))
             if code not in b.codes:
                 b.codes.append(code)
                 b.names.append(it.name)
+                b.lines.append(in_box(it, k, len(nos)))
                 room = it.room.code if it.room else "ALL"
                 if room not in b.rooms:
                     b.rooms.append(room)
@@ -249,7 +271,7 @@ def apply(db: Session, p: Project, o: Order, plan: Plan) -> tuple[int, str]:
     for b in plan.boxes:
         c = Carton(project_id=p.id, supplier_id=o.supplier_id, order_id=o.id, box_no=b.no, entered_by="excel",
                    room_id=rooms[b.rooms[0]].id if len(b.rooms) == 1 and b.rooms[0] in rooms else None,
-                   contents=" · ".join(dict.fromkeys(b.names)), item_codes=shipping.join_codes(b.codes), qty=1,
+                   contents=" · ".join(dict.fromkeys(b.lines or b.names)), item_codes=shipping.join_codes(b.codes), qty=1,
                    length_cm=b.length, width_cm=b.width, height_cm=b.height, weight_kg=b.kg, notes=" · ".join(b.notes)[:255])
         db.add(c)
     db.flush()

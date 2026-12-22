@@ -1,0 +1,48 @@
+{# The Orders page's Packing tab (packing_plan.board): every confirmed order's boxes, m³ and kg from its packing list, or its
+   estimate where there is none (and for the lines the list leaves out), then what is still awaited from the shops. #}
+{% set B = {'list': 'green', 'list+estimate': 'green', 'list+missing': 'gold', 'estimate': 'blue', 'partial': 'gold', 'none': 'red'} %}
+<div class="grid g4 kpis od-kpis">
+  <div class="kpi"><svg class="ic"><use href="#i-box"/></svg><div class="v">{{ pk.cbm|num(2) }} m³</div><div class="l">On confirmed orders</div><div class="d">{{ pk.boxes }} boxes · {{ pk.kg|num(0) }} kg</div></div>
+  <div class="kpi sage"><svg class="ic"><use href="#i-check"/></svg><div class="v">{{ pk.from_list|num(2) }} m³</div><div class="l">From packing lists</div><div class="d">{{ pk.with_list }} of {{ pk.rows|length }} orders have one</div></div>
+  <div class="kpi gold"><svg class="ic"><use href="#i-file"/></svg><div class="v">{{ pk.from_est|num(2) }} m³</div><div class="l">Estimated</div><div class="d">{% if pk.nothing %}{{ pk.nothing }} order{{ 's' if pk.nothing != 1 }} with no figures yet{% else %}every order has figures{% endif %}</div></div>
+  <div class="kpi ink"><svg class="ic"><use href="#i-truck"/></svg><div class="v">{{ pk.fit.text or '—' }}</div><div class="l">How it would travel</div><div class="d">{% if pk.fit.vol is not none %}{{ pk.fit.vol }}% full by volume{% if pk.fit.wt is not none %} · {{ pk.fit.wt }}% by weight{% endif %}{% else %}{{ 'Shared container (LCL)' if pk.fit.text == 'LCL' else 'Add figures to see' }}{% endif %}</div></div>
+</div>
+
+<section class="card">
+  <div class="row between"><h2 class="mb-0">By order</h2><span class="small muted">{{ pk.rows|length }} confirmed order{{ 's' if pk.rows|length != 1 }}{% if pk.drafts %} · {{ pk.drafts }} draft{{ 's' if pk.drafts != 1 }} not included{% endif %}</span></div>
+  {% if pk.rows %}
+  <div class="tbl mt tr-stack"><table class="pk-board">
+    <thead><tr><th>Order</th><th>Shop</th><th>Based on</th><th class="num">Boxes</th><th class="num">m³</th><th class="num">kg</th><th>Next step</th></tr></thead>
+    <tbody>{% for r in pk.rows|sort(attribute='ov.o.number') %}{% set o = r.ov.o %}
+    <tr>
+      <td class="nowrap who"><a class="b" href="/p/{{ p.id }}/orders/{{ o.id }}" data-quick>{{ r.ov.ref }}</a>{% if r.ov.title %} <span class="od-desc">{{ r.ov.title }}</span>{% endif %}</td>
+      <td class="small" data-l="Shop">{{ o.supplier.name if o.supplier else '—' }}</td>
+      <td data-l="Based on"><span class="badge" style="--c:var(--{{ B[r.basis] }}, var(--accent))">{{ r.label }}</span>
+        <div class="small muted">{% if r.boxes %}{{ r.boxes }} box{{ 'es' if r.boxes != 1 }} listed{% if r.unpacked %} · {{ r.unpacked|length }} line{{ 's' if r.unpacked|length != 1 }} not on it{% endif %}{% else %}{{ r.known }} of {{ r.products }} product{{ 's' if r.products != 1 }}{% if r.sources %} · {{ r.sources|join(', ')|lower }}{% endif %}{% endif %}</div></td>
+      <td class="num" data-l="Boxes">{{ r.n_boxes or '—' }}</td>
+      <td class="num b" data-l="m³">{{ r.cbm|num(2) if r.cbm else '—' }}</td>
+      <td class="num" data-l="kg">{{ r.kg|num(0) if r.kg else '—' }}</td>
+      <td class="small pk-next" data-l="Next step">{% if r.unknown and not r.boxes %}<a href="/p/{{ p.id }}/orders/{{ o.id }}/volume.xlsx"><svg class="ic sm"><use href="#i-download"/></svg>Packing details</a><a href="/p/{{ p.id }}/orders/{{ o.id }}#volume">Upload</a>
+        {% elif not r.boxes %}<a href="/p/{{ p.id }}/orders/{{ o.id }}/packing.xlsx"><svg class="ic sm"><use href="#i-download"/></svg>Packing list</a><a href="/p/{{ p.id }}/orders/{{ o.id }}#packing">Upload</a>
+        {% elif r.unknown %}<a href="/p/{{ p.id }}/orders/{{ o.id }}#volume">Estimate the lines not listed</a>
+        {% else %}<a href="/p/{{ p.id }}/orders/{{ o.id }}/stickers.pdf" target="_blank">Stickers</a><a href="/p/{{ p.id }}/orders/{{ o.id }}/packing.pdf" target="_blank">Packing list PDF</a>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+    <tfoot><tr class="pay-total"><td colspan="3" class="b who">Total</td><td class="num b" data-l="Boxes">{{ pk.boxes }}</td><td class="num b" data-l="m³">{{ pk.cbm|num(2) }}</td><td class="num b" data-l="kg">{{ pk.kg|num(0) }}</td><td></td></tr></tfoot>
+  </table></div>
+  {% else %}<p class="muted mb-0">No confirmed order yet.</p>{% endif %}
+</section>
+
+<div class="grid g2 stack pk-wait">
+  <section class="card">
+    <h2>Waiting for packing details <span class="h-note">{{ pk.no_details|length }}</span></h2>
+    {% for r in pk.no_details %}<div class="pk-w"><a class="b" href="/p/{{ p.id }}/orders/{{ r.ov.o.id }}#volume">{{ r.ov.label }}</a> <span class="small muted">{{ r.ov.o.supplier.name if r.ov.o.supplier else '' }}</span>
+      <div class="small">{{ r.unknown|length }} product{{ 's' if r.unknown|length != 1 }} without figures: {% for u in r.unknown[:4] %}{{ u.name }}{{ ', ' if not loop.last }}{% endfor %}{% if r.unknown|length > 4 %} and {{ r.unknown|length - 4 }} more{% endif %}</div></div>
+    {% else %}<p class="small muted mb-0">Every confirmed order has packing figures for its products.</p>{% endfor %}
+  </section>
+  <section class="card">
+    <h2>Waiting for packing lists <span class="h-note">{{ pk.no_list|length }}</span></h2>
+    {% for r in pk.no_list %}<div class="pk-w"><a class="b" href="/p/{{ p.id }}/orders/{{ r.ov.o.id }}#packing">{{ r.ov.label }}</a> <span class="small muted">{{ r.ov.o.supplier.name if r.ov.o.supplier else '' }}</span>
+      <div class="small{{ ' red' if r.ov.late }}">{% if r.ov.o.ready_date %}Ready by {{ r.ov.o.ready_date.strftime('%d %b %Y') }}{% if r.ov.ready_text %} · {{ r.ov.ready_text }}{% endif %}{% else %}<span class="muted">No ready date</span>{% endif %}</div></div>
+    {% else %}<p class="small muted mb-0">Every confirmed order has its packing list.</p>{% endfor %}
+  </section>
+</div>

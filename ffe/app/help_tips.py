@@ -221,14 +221,15 @@ TIPS = {
         what="What you bought, put together by shop into numbered orders, from the draft to paid in full.",
         steps=["Choosing a shop in Sourcing puts its products on a draft order by itself: one per quotation, or one per shop when its supplier page ticks <b>One order for all its quotations</b>. The <b>Later</b> tab lists what you kept for a next order (rooms or products taken off an order, with their shop and price): tick what to buy now, then <b>Add to</b> one of the shop's orders (a draft, or a confirmed one when the budget allows: it asks first), <b>New order</b> for a new draft, or <b>Clear</b> to give their rooms no shop again.",
                "Open the draft, check it, set the ready date and send the shop the purchase order. Confirm it once the shop agrees: its rooms become Ordered.",
-               "The orders are grouped by stage: Draft, Deposit due, Balance due, Paid. A red ready date has passed with money still to pay."],
+               "The orders are grouped by stage: Draft, Deposit due, Balance due, Paid. A red ready date has passed with money still to pay.",
+               "The <b>Packing</b> tab adds up the boxes, m³ and kg of every confirmed order: from its packing list once the shop sent one (lines the list leaves out count at their estimate), else from the products' estimates. <b>Next step</b> gives the Excel to send the shop; the two lists below say whose packing details and packing lists you are still waiting for."],
         tips=["The tiles count only confirmed orders; drafts are on their own tile.",
               "Payments recorded against an order make its rooms Paid once it is paid in full."]),
     "packing_preview": dict(
         title="A shop's packing list", anchor="packing",
         what="The boxes the shop described in the packing list you sent it, checked before they are saved.",
         steps=["Read the notes at the top: lines not packed (fine if they come later), codes not on the order, box numbers skipped, boxes without a size or weight.",
-               "Check the boxes: their number, the rooms and codes inside, the size and the weight.",
+               "Check the boxes: their number, the rooms, each code inside with how many of it the box holds (Fan × 1; Sofa (part 1 of 3) for one item in several boxes), the size and the weight. The stickers and the packing list print the same.",
                "<b>Save</b> makes them the order's boxes (replacing the ones listed while they are still at the shop); then print the stickers on the order and send them to the shop."],
         tips=["A box number the app cannot read stops the save: ask the shop to write 3, or 4-6 for one item in several boxes."]),
     "order": dict(

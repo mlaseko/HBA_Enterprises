@@ -166,12 +166,12 @@ app/pdf/purchase.py    the internal Purchase schedule (SheetDoc: theme.py withou
                        what to order, shops, prices, stage; the money by shop)
 app/packing_list.py    the shop's packing list per order: workbook(p, o, ref) (bilingual, yellow columns for the shop, hidden meta sheet),
                        read(p, o, ref, data) → Plan (boxes, unpacked, unknown, unreadable, gaps, missing_size, clash, other_order; .ok),
-                       box_numbers("4-6", n), apply(db, p, o, plan) (replaces the order's boxes: Carton.order_id / box_no,
+                       box_numbers("4-6", n), in_box(item, k, n) (what a box holds of a line: "Fan × 1", "Sofa (part 1 of 3)" → Box.lines → Carton.contents, so the preview, stickers and packing list show quantities), apply(db, p, o, plan) (replaces the order's boxes: Carton.order_id / box_no,
                        entered_by "excel"; refused once a box left the shop; shipping.settle)
 app/packing_plan.py    the packing estimate: known(p, views) → Spec per product (ProductPacking row, else from_lines() of its quotation
                        lines: totals back to one box with a pack, else per unit), line(v, spec) (boxes / m³ / kg), simulate(p, ov) → Sim
                        (rows, cbm, kg, known, share, fit(): shipping.fits + % full by volume / weight, packed = the packing list's boxes),
-                       overview(p, ovs) (confirmed orders, Shipments #planned); the shop's Excel: workbook / read → DetailPlan / apply
+                       overview(p, ovs) (confirmed orders, Shipments #planned); board(p, ovs) (the Orders page's Packing tab, `?tab=packing`, `buying/_packing_board.html`: per confirmed order `basis` list | list+estimate | list+missing | estimate | partial | none, the saved boxes' m³ / kg plus the estimate of the lines no box names (in proportion to their quantity), totals, fit, `no_details` / `no_list` waiting lists); the shop's Excel: workbook / read → DetailPlan / apply
                        (source "shop"); save_estimate (source "estimate", clear=1)
 app/pdf/boxes.py       stickers() (A4, 2 × 3, English + Chinese) and packing_list() (装箱单) of an order's boxes; Chinese text uses
                        theme.CJK / zh() (a subset font: tools/make_cjk_font.py rebuilds it, the suite checks every character is in it)

@@ -2165,3 +2165,7 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .al-due{margin-top:2px;color:var(--ink-2,var(--ink))}.al-due b{font-weight:600}
 .al-in input.al-auto{background:var(--accent-soft,#fbf1ec);border-color:var(--accent-2,#e7c3b4)}
 .al-due .usd{display:inline;margin-left:4px}
+/* Orders › Packing: what is still awaited from the shops */
+.pk-wait{margin-top:14px}.pk-wait .card{margin-bottom:0}
+.pk-w{padding:8px 0;border-bottom:1px solid var(--line-2)}.pk-w:last-child{border-bottom:0}
+.pk-next a{display:block;white-space:nowrap;line-height:1.5}.pk-next .ic{margin-right:3px}
