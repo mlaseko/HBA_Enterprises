@@ -2040,6 +2040,35 @@ def flow(c):
     db=SessionLocal(); _pp=db.get(_P,pid_o); _bd=_ppm.board(_pp, _od.views(_pp, _bz.Ledger(_pp))); _r=[x for x in _bd["rows"] if x["ov"].o.id==_so][0]
     assert _r["boxes"]==2 and _r["basis"].startswith("list") and _r["list_kg"]==37 and _r["kg"]>=37 and all(x["ov"].o.id!=_so for x in _bd["no_list"]) and _bd["cbm"]==round(sum(x["cbm"] for x in _bd["rows"]),2)
     _ord=["list","list+estimate","list+missing","estimate","partial","none"]; assert [_ord.index(x["basis"]) for x in _bd["rows"]]==sorted(_ord.index(x["basis"]) for x in _bd["rows"])  # packing lists first
+    # the container plan: a small order goes LCL, a big load fills containers balanced, pins and Create shipments
+    from app import container_plan as _cpm
+    from types import SimpleNamespace as _NS
+    assert 'id="plan"' in h and "Container plan" in h and "Create shipments from this plan" in h
+    def _fake(i, cbm, kg, parts=1, ready=None, slot=""):
+        o=_NS(id=1000+i, ready_date=ready, plan_slot=slot); ov=_NS(o=o, ref=f"T-{i}", title="")
+        return dict(ov=ov, parts=[dict(name=f"P{i}.{k}", cbm=cbm/parts, kg=kg/parts, value=100) for k in range(parts)], unknown_value=0, unknown=[])
+    _fp=_NS(lcl_up_to=12.0, lcl_rate=0.0, plan_split=True, list_rows=[])
+    _fb=dict(rows=[_fake(1, 1.0, 50), _fake(2, 40, 3000), _fake(3, 25, 20000), _fake(4, 20, 2000)])
+    _cpl=_cpm.plan(_fp, _fb); _ch=_cpl["chosen"]
+    assert [x.ov.ref for x in _ch["lcl"]]==["T-1"] and _ch["boxes"] and all(b.cbm<=b.cap and b.kg<=b.cap_kg for b in _ch["boxes"]), _ch["label"]
+    assert round(sum(x.cbm for b in _ch["boxes"] for x in b.pieces), 2)==85 and any("Heavy" in n for b in _ch["boxes"] for n in b.notes)  # T-3: 20 t in 25 m³
+    _fb2=dict(rows=[_fake(1, 1.0, 50, slot="c1"), _fake(2, 40, 3000), _fake(3, 25, 20000), _fake(4, 20, 2000)])
+    assert "T-1" in [x.ov.ref for x in _cpm.plan(_fp, _fb2)["chosen"]["boxes"][0].pieces]  # pinned to container 1
+    _fb3=dict(rows=[_fake(5, 80, 4000, parts=4)]); _fp.list_rows=[_NS(kind="container", name="40ft HC", num=68, num2=26500, sort=0, id=1, rate=0)]
+    assert _cpm.plan(_fp, _fb3, split=False)["options"]==[] and any(not x.whole for b in _cpm.plan(_fp, _fb3, split=True)["chosen"]["boxes"] for x in b.pieces)  # too big whole: split
+    _fp.list_rows=[_NS(kind="container", name="20ft", num=28, num2=28000, sort=0, id=1, rate=1000), _NS(kind="container", name="40ft", num=58, num2=26700, sort=1, id=2, rate=1500)]; _fp.lcl_rate=100.0
+    _cpl=_cpm.plan(_fp, _fb); assert _cpl["priced"] and [o["cost"] for o in _cpl["options"]]==sorted(o["cost"] for o in _cpl["options"])
+    r=c.post(f"/p/{pid_o}/orders/plan/split", data={"split":"0"}, follow_redirects=False); assert "tab=packing" in r.headers["location"]
+    db=SessionLocal(); assert db.get(_P,pid_o).plan_split is False; db.close(); c.post(f"/p/{pid_o}/orders/plan/split", data={"split":"1"})
+    r=c.post(f"/p/{pid_o}/orders/plan/slot", data={"order_id":_so,"slot":"lcl"}, follow_redirects=False); db=SessionLocal(); assert db.get(_O,_so).plan_slot=="lcl"; db.close()
+    assert "err=" in c.post(f"/p/{pid_o}/orders/plan/slot", data={"order_id":_so,"slot":"x9"}, follow_redirects=False).headers["location"]
+    _h2=c.get(f"/p/{pid_o}/orders?tab=packing").text
+    if "Create shipments from this plan" in _h2 and 'class="cp-opt' in _h2:
+        r=c.post(f"/p/{pid_o}/orders/plan/shipments", data={"opt":"0"}, follow_redirects=False); assert "ok=" in r.headers["location"], r.headers["location"]
+        db=SessionLocal(); _o_=db.get(_O,_so); _sh=[s for s in db.get(_P,pid_o).shipments if s.notes.startswith("From the container plan")]
+        assert _sh and _o_.shipment_id in {s.id for s in _sh} and [s for s in _sh if s.id==_o_.shipment_id][0].mode=="LCL"; _n1=len(_sh); db.close()
+        c.post(f"/p/{pid_o}/orders/plan/shipments", data={"opt":"0"}); db=SessionLocal(); assert len([s for s in db.get(_P,pid_o).shipments if s.notes.startswith("From the container plan")])==_n1; db.close()  # replaced, not doubled
+    db=SessionLocal(); db.get(_O,_so).plan_slot=""; db.commit(); db.close()
     assert all(x["sources"]==[] or "From the quotation" not in x["sources"] for x in _bd["rows"]); db.close()  # a quotation's figures are not counted
     r=c.post(f"/p/{pid_o}/orders/{_so}/packing", data={"data":_b64.b64encode(_filled).decode(),"apply":"1"}, follow_redirects=False)
     db=SessionLocal(); assert db.query(_Ct).filter(_Ct.order_id==_so).count()==2; db.close()  # a new upload replaces them, no doubles
@@ -2170,6 +2199,24 @@ def flow(c):
     r=c.get(f"/p/{pid_s}/shipments/{ssid}/loading.pdf"); t=pdf_text(r.content)
     assert r.status_code==200 and r.headers["content-type"]=="application/pdf" and "LOADING LIST" in t and "Shipment 1" in t and "TCNU7731042" in t and "BOX 1 OF 2" in t and "Kitchen" in t, t[:400]
     assert "Baiyun Warehouse" in pdf_text(c2.get(f"/s/{stok}/packing.pdf").content)
+    # the shipping manifest: commercial invoice + packing list, PDF and Excel, parties defaulted then typed, HS codes
+    h=c.get(f"/p/{pid_s}/shipments/{ssid}").text; assert 'id="manifest"' in h and "manifest.pdf" in h and "manifest.xlsx" in h
+    from app import manifest as _mfm
+    from app.models import Shipment as _Shp, Project as _P_
+    assert _mfm.suggest_hs("Tiles")[0]=="6907" and _mfm.suggest_hs("Lighting", "Chandelier")[0]=="9405" and _mfm.suggest_hs("Zzz")==("","")
+    r=c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.pdf"); t=pdf_text(r.content)
+    assert r.status_code==200 and "COMMERCIAL INVOICE" in t and "PACKING LIST" in t and "SH001" in t and "Same as consignee" in t and "TCNU7731042" in t, t[:600]
+    r=c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.xlsx"); _mw=openpyxl.load_workbook(io.BytesIO(r.content))
+    assert _mw.sheetnames==["Commercial invoice","Packing list"]
+    _inv=[row for row in _mw["Commercial invoice"].iter_rows(values_only=True)]; _hi=[k for k,row in enumerate(_inv) if row[0]=="No."][0]
+    _tot=[row for row in _inv if row[1]=="Total"][0]
+    assert _tot[4]==sum(row[4] for row in _inv[_hi+1:] if isinstance(row[0], int)) and _tot[4]>=1 and _tot[7]>0, _inv  # packages add up; priced lines carry a value
+    r=c.post(f"/p/{pid_s}/shipments/{ssid}", data={"mode":"40ft HC","container_no":"TCNU7731042","consignee":"Client Ltd\nPlot 5, Dar es Salaam","shipper":"HBA Interiors","notify":"","incoterm":"cif","invoice_no":"INV-77"}, follow_redirects=False)
+    db=P_(); _sx=db.get(_Shp, ssid); assert _sx.consignee.startswith("Client Ltd") and _sx.incoterm=="CIF" and _sx.invoice_no=="INV-77" and _sx.container_no=="TCNU7731042"; db.close()
+    t=pdf_text(c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.pdf").content); assert "INV-77" in t and "Client Ltd" in t and "HBA Interiors" in t and "CIF" in t
+    _cat=[e for e in P_().get(_P_, pid_s).list_rows if e.kind=="category"][0]
+    c.post(f"/p/{pid_s}/lists/category/{_cat.id}", data={"name":_cat.name,"allowance":"0","hs":"9999.99"})
+    assert [e for e in P_().get(_P_, pid_s).list_rows if e.id==_cat.id][0].code=="9999.99" and 'name="hs"' in c.get(f"/p/{pid_s}/lists").text
     r=c.get(f"/p/{pid_s}/buying/schedule.pdf?cur=USD"); t=pdf_text(r.content)
     assert r.status_code==200 and "PURCHASE SCHEDULE" in t and "Ship Tiles" in t and "Floor tile" in t and "USD" in t and "By shop" in t, t[:400]
     db=P_(); db.get(_S, sts).city="Foshan - Lecong"; db.commit(); db.close()

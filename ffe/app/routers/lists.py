@@ -1,3 +1,4 @@
+import re
 """The project's Lists page (/p/<id>/lists): its item categories (with the extra to order), units (bought whole or not),
 payment types, containers (CBM and payload) and the buying / shipping defaults. Every change answers with ?ok= / ?err= on
 the page, at the card it came from. The rules (rename follows, merge before delete) live in lists.py."""
@@ -23,12 +24,21 @@ def _back(p: Project, kind: str = "", ok: str = "", err: str = ""):
 def _values(kind: str, form) -> dict:
     """The entry's numbers from the form: a category's extra % (stored as a share), a unit's 'whole', a container's size."""
     if kind == "category":
-        return dict(num=max(0.0, min(500.0, ffloat(form.get("allowance"), 0.0))) / 100)
+        out = dict(num=max(0.0, min(500.0, ffloat(form.get("allowance"), 0.0))) / 100)
+        if "hs" in form:
+            out["code"] = re.sub(r"[^0-9.]", "", str(form.get("hs") or ""))[:20]
+        return out
     if kind == "unit":
         return dict(flag=form.get("whole") in ("1", "on", "true"))
     if kind == "container":
-        return dict(num=max(0.0, ffloat(form.get("cbm"), 0.0)), num2=max(0.0, ffloat(form.get("kg"), 0.0)))
+        return dict(num=max(0.0, ffloat(form.get("cbm"), 0.0)), num2=max(0.0, ffloat(form.get("kg"), 0.0)),
+                    rate=max(0.0, ffloat(form.get("rate"), 0.0)))
     return {}
+
+
+def _hs_suggest(name: str) -> tuple[str, str]:
+    from ..manifest import suggest_hs
+    return suggest_hs(name)
 
 
 @router.get("/p/{project_id}/lists")
@@ -41,7 +51,7 @@ def lists_page(request: Request, p: Project = Depends(get_project), db: Session 
     used = {k: lists.usage(db, p, k) for k in lists.KINDS}
     others = [x for x in db.query(Project).order_by(Project.name).all() if x.id != p.id]
     return render(request, "lists.html", p=p, entries={k: lists.entries(p, k) for k in lists.KINDS}, used=used, others=others,
-                  sheet_of={c: titles.get(sheets[c], "") for c in sheets}, open_modes=lists.OPEN_MODES, ok=ok[:300], err=err[:300])
+                  sheet_of={c: titles.get(sheets[c], "") for c in sheets}, open_modes=lists.OPEN_MODES, hs_suggest=_hs_suggest, ok=ok[:300], err=err[:300])
 
 
 @router.post("/p/{project_id}/lists/defaults")
@@ -51,6 +61,8 @@ async def save_defaults(request: Request, p: Project = Depends(get_project), db:
     p.soon_days = max(0, min(90, fint(form.get("soon_days"), lists.soon_days(p))))
     p.balance_days = max(0, min(120, fint(form.get("balance_days"), lists.balance_days(p))))
     p.lcl_up_to = max(0.0, min(100.0, ffloat(form.get("lcl_up_to"), lists.lcl_up_to(p))))
+    if "lcl_rate" in form:
+        p.lcl_rate = max(0.0, ffloat(form.get("lcl_rate"), 0.0))
     db.commit()
     return _back(p, "defaults", ok="Defaults saved.")
 

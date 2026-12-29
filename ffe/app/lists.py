@@ -86,6 +86,16 @@ def containers(p: Project | None) -> list[tuple[str, float, float]]:
     return sorted(out, key=lambda x: x[1])
 
 
+def rates(p: Project | None) -> dict[str, float]:
+    """A container's freight price (CNY) by name; 0 = not known yet."""
+    return {e.name: (e.rate or 0.0) for e in entries(p, "container")}
+
+
+def lcl_rate(p: Project | None) -> float:
+    """The LCL price per CBM (CNY); 0 = not known yet."""
+    return (p.lcl_rate or 0.0) if p is not None else 0.0
+
+
 def ship_modes(p: Project | None) -> list[str]:
     """What a shipment can be: the containers, largest first, then LCL and air."""
     return [n for n, _, _ in reversed(containers(p))] + OPEN_MODES
@@ -277,7 +287,7 @@ def _users(kind: str, n: int) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
-def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: float = 0.0, flag: bool = False) -> tuple[str, str]:
+def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: float = 0.0, flag: bool = False, rate: float = 0.0, code: str = "") -> tuple[str, str]:
     """(ok, err) messages for the page."""
     _ensure(db, p)
     name = _clean(kind, name)
@@ -288,7 +298,7 @@ def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: f
     es = entries(p, kind)
     if any(e.name.lower() == name.lower() for e in es):
         return "", f'"{name}" is already in the list.'
-    p.list_rows.append(ListEntry(kind=kind, name=name, sort=max((e.sort for e in es), default=-1) + 1, num=num, num2=num2, flag=flag))
+    p.list_rows.append(ListEntry(kind=kind, name=name, sort=max((e.sort for e in es), default=-1) + 1, num=num, num2=num2, flag=flag, rate=rate, code=code))
     db.flush()
     return f'"{name}" added.', ""
 

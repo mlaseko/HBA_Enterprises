@@ -276,5 +276,8 @@ def apply(db: Session, p: Project, o: Order, plan: Plan) -> tuple[int, str]:
         db.add(c)
     db.flush()
     db.expire(p, ["cartons"])
+    s = next((x for x in p.shipments if x.id == o.shipment_id), None) if o.shipment_id else None
+    if s is not None and shipping.stage(s) == "Planning":  # the container plan put the order on it
+        shipping.put_on(db, s, order_boxes(p, o))
     shipping.settle(db, p, undone)
     return len(plan.boxes), ""

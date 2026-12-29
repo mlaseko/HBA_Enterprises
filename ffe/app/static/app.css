@@ -2169,3 +2169,18 @@ details.qi-s3more>summary.row::before{margin-top:2px}
 .pk-wait{margin-top:14px}.pk-wait .card{margin-bottom:0}
 .pk-w{padding:8px 0;border-bottom:1px solid var(--line-2)}.pk-w:last-child{border-bottom:0}
 .pk-next a{display:block;white-space:nowrap;line-height:1.5}.pk-next .ic{margin-right:3px}
+/* the container plan (Orders › Packing, buying/_container_plan.html) */
+.cp-opts{display:flex;gap:8px;flex-wrap:wrap}
+.cp-opt{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-decoration:none;min-width:150px}
+.cp-opt:hover{border-color:var(--accent)}.cp-opt.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cp-best{color:var(--green,#2f7d4f);font-weight:600}
+.cp-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.cp-box{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface)}.cp-box.lcl{border-style:dashed}
+.cp-box h3{font-size:15px}.cp-box .sp-fill{margin-top:8px}
+.cp-rows{margin-top:10px;border-top:1px solid var(--line)}
+.cp-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.cp-row .cp-n{margin-left:auto;color:var(--ink-2,#555)}
+.cp-move{width:100%}.cp-move summary{cursor:pointer;color:var(--accent);list-style:none}.cp-move form{margin-top:6px;gap:6px}
+.cp-move:not([open]){width:auto}
+.cp-note{margin-top:8px;color:var(--ink-2,#555)}
+@media (max-width:700px){.cp-boxes{grid-template-columns:1fr}.cp-opt{min-width:0;flex:1 1 45%}}
