@@ -36,13 +36,14 @@
 <section class="card" id="categories">
   <div class="row between"><h2 class="mb-0">Categories <span class="h-note">{{ cats|length }}</span></h2><span class="small muted">The schedule PDFs, the Items and Buying pages list categories in this order.</span></div>
   <div class="tbl mt"><table class="floors ls">
-    <thead><tr><th>Order</th><th>Name</th><th class="num">Extra to order</th><th>Plans before it in the PDF</th><th class="num">Lines</th><th></th></tr></thead>
+    <thead><tr><th>Order</th><th>Name</th><th class="num">Extra to order</th><th>HS code</th><th>Plans before it in the PDF</th><th class="num">Lines</th><th></th></tr></thead>
     <tbody>
     {% for e in cats %}{% set n = used['category'].get(e.name, 0) %}
     <tr>
       <td class="nowrap">{{ order('category', e, loop.first, loop.last) }}</td>
       <td><form method="post" action="/p/{{ p.id }}/lists/category/{{ e.id }}" class="inl" id="ls-c{{ e.id }}"><input class="in nm" type="text" name="name" value="{{ e.name }}" maxlength="60" aria-label="Name of the category" required></form></td>
       <td class="num nowrap"><span class="ls-pct"><input class="in" type="number" name="allowance" form="ls-c{{ e.id }}" value="{{ '%g'|format(((e.num or 0) * 100)|round(1)) }}" min="0" max="500" step="0.5" inputmode="decimal" aria-label="Extra to order for {{ e.name }}, %"><span class="small muted">%</span></span></td>
+      <td>{% set sug = hs_suggest(e.name) %}<input class="in ls-num" type="text" name="hs" form="ls-c{{ e.id }}" value="{{ e.code }}" maxlength="20" inputmode="decimal" placeholder="{{ sug[0] or 'none' }}" title="{{ ('Suggested: ' ~ sug[0] ~ ' ' ~ sug[1]) if sug[0] else 'No heading suggested' }}" aria-label="HS code of {{ e.name }}"></td>
       <td class="small muted">{{ sheet_of.get(e.name) or 'Main plan' }}</td>
       <td class="num">{{ n }}</td>
       <td class="nowrap right"><button class="btn sm sec" form="ls-c{{ e.id }}"><svg class="ic"><use href="#i-check"/></svg>Save</button> {{ del('category', e, n, 'line' if n == 1 else 'lines', cat_names) }}</td>
@@ -55,7 +56,7 @@
     <span class="ls-pct"><input class="in" type="number" name="allowance" value="0" min="0" max="500" step="0.5" inputmode="decimal" aria-label="Extra to order, %"><span class="small muted">% extra</span></span>
     <button class="btn sm"><svg class="ic"><use href="#i-plus"/></svg>Add category</button>
   </form>
-  <p class="small muted mt mb-0"><b>Extra to order</b> is added on top of the rooms' quantities on Buying (none by default; set one here if a category needs extra for cuts and breakage); a product can still set its own. Which plan sheet prints before a category is set for the whole studio, by category name, under <a href="/settings#sheets">Studio settings → Plan sheet types</a>.</p>
+  <p class="small muted mt mb-0"><b>Extra to order</b> is added on top of the rooms' quantities on Buying (none by default; set one here if a category needs extra for cuts and breakage); a product can still set its own. <b>HS code</b> is the customs heading the shipping manifest prints for the category; empty, it prints a suggested heading (the grey one) marked to be confirmed. Which plan sheet prints before a category is set for the whole studio, by category name, under <a href="/settings#sheets">Studio settings → Plan sheet types</a>.</p>
 </section>
 
 {% set units_ = entries['unit'] %}{% set unit_names = units_|map(attribute='name')|list %}

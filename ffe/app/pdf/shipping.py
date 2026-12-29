@@ -103,3 +103,67 @@ def loading_list(p, studio, sv, positions: dict, lines_of: dict) -> bytes:
     story.append(Paragraph(esc("Every box carries its room code and Box n of N: unload each one into its room."), T["small"]))
     doc.build(story)
     return buf.getvalue()
+
+
+def manifest_pdf(p, studio, s, m: dict) -> bytes:
+    """The shipping manifest (manifest.build): the commercial invoice, then the packing list, with the parties and the
+    shipment's facts on top."""
+    from ..shipping import name as ship_name
+    buf = io.BytesIO()
+    pt = m["parties"]
+    doc = SheetDoc(buf, f"Shipping manifest - {ship_name(s)} - {p.name}", f"{p.name} · Shipping manifest · {ship_name(s)}", studio.studio_name)
+
+    def block(title):
+        story = [Paragraph(title, T["eyebrow"]), Paragraph(esc(f"{ship_name(s)} · {s.mode}" + (f" · {s.container_no}" if s.container_no else "")), T["title"]), Spacer(1, 3),
+                 Paragraph(esc(f"Invoice no. {pt['invoice_no']} · {m['date'].strftime('%d %b %Y')} · {pt['incoterm']} · amounts in USD"), T["small"]), Spacer(1, 8)]
+        who = [[para(f"<font color='{MUTED_HEX}' size='6.4'>{k}</font><br/>{esc(v).replace(chr(10), '<br/>')}", "cell") for k, v in
+                (("SHIPPER", pt["shipper"]), ("CONSIGNEE", pt["consignee"]), ("NOTIFY PARTY", pt["notify"]))]]
+        facts = [("Container", s.container_no or "-"), ("Seal", s.seal_no or "-"), ("Bill of lading", s.bl_no or "-"), ("Vessel", s.vessel or "-"),
+                 ("Port of loading", s.port_from or "-"), ("Port of discharge", s.port_to or "-"), ("Forwarder", s.forwarder or "-"), ("ETD", _day(s.etd))]
+        fr = [[para(f"<font color='{MUTED_HEX}' size='6.4'>{esc(k.upper())}</font><br/><b>{esc(v)}</b>", "cell") for k, v in facts[i:i + 4]] for i in (0, 4)]
+        style = TableStyle([("BACKGROUND", (0, 0), (-1, -1), SURFACE2), ("BOX", (0, 0), (-1, -1), 0.6, LINE), ("INNERGRID", (0, 0), (-1, -1), 0.4, LINE),
+                            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)])
+        t1 = Table(who, colWidths=[W / 3] * 3); t1.setStyle(style)
+        t2 = Table(fr, colWidths=[W / 4] * 4); t2.setStyle(style)
+        return story + [t1, Spacer(1, 6), t2, Spacer(1, 10)]
+
+    def grid(cols, rows, foot):
+        total_w = sum(w for _, w in cols)
+        widths = [w / total_w * W for _, w in cols]
+        right = {label for label, _ in cols if label in ("Packages", "Gross kg", "CBM", "Amount USD", "L × W × H cm")}
+        data = [[head(label, right=label in right) for label, _ in cols]] + rows + [foot]
+        st = clean_table_style()
+        st.add("VALIGN", (0, 1), (-1, -1), "TOP")
+        st.add("LINEABOVE", (0, -1), (-1, -1), 0.8, INK); st.add("TOPPADDING", (0, -1), (-1, -1), 7); st.add("SPAN", (0, -1), (1, -1))
+        t = Table(data, colWidths=widths, repeatRows=1)
+        t.setStyle(st)
+        return t
+
+    story = block("COMMERCIAL INVOICE")
+    rows = [[P(str(k), "cellm"), P(ln.description), P((ln.hs + (" *" if ln.hs_suggested else "")) or "-", "cellm"), P(ln.qty_text or "-", "cellm"),
+             P(num(ln.packages), "num"), P(num(ln.kg), "num"), P(f"{ln.cbm:.3f}", "num"), P(f"{ln.value:,.2f}", "num")] for k, ln in enumerate(m["lines"], 1)]
+    foot = [para("<b>Total</b>", "cellb"), "", "", "", para(f"<b>{m['count']}</b>", "numb"), para(f"<b>{num(m['kg'])}</b>", "numb"),
+            para(f"<b>{m['cbm']:.3f}</b>", "numb"), para(f"<b>{m['value']:,.2f}</b>", "numb")]
+    story += [grid([("No.", 8), ("Description of goods", 110), ("HS code", 20), ("Quantity", 34), ("Packages", 18), ("Gross kg", 20), ("CBM", 18), ("Amount USD", 24)], rows, foot),
+              Spacer(1, 8), Paragraph(esc(f"Values at {m['rate']:g} CNY per USD, from the prices paid to the shops. Gross weights as packed."), T["small"])]
+    for w in m["warnings"]:
+        story.append(Paragraph(esc(w), T["small"]))
+    story += [Spacer(1, 26), Paragraph(esc(f"Signed for the shipper: ______________________    Date: ____________"), T["small"])]
+
+    from reportlab.platypus import PageBreak
+    story += [PageBreak()] + block("PACKING LIST")
+    rows = [[P(b.marks, "cellm"), P(b.order or "-", "cellm"), P(b.shop or "-", "cellm"), P(b.contents or "-"),
+             P(", ".join(dict.fromkeys(x for x in (_hs(m, k) for k in b.cats) if x)) or "-", "cellm"), P("1", "num"),
+             P(f"{num(b.c.length_cm)} × {num(b.c.width_cm)} × {num(b.c.height_cm)}" if b.c.cbm else "-", "num"),
+             P(f"{b.c.cbm:.3f}" if b.c.cbm else "-", "num"), P(num(b.c.weight_kg) if b.c.weight_kg else "-", "num")] for b in m["boxes"]]
+    foot = [para("<b>Total</b>", "cellb"), "", "", para(f"<b>{m['count']} packages</b>", "cell"), "", para(f"<b>{m['count']}</b>", "numb"), "",
+            para(f"<b>{m['cbm']:.3f}</b>", "numb"), para(f"<b>{num(m['kg'])}</b>", "numb")]
+    story += [grid([("Marks", 40), ("Order", 16), ("Shop", 26), ("Contents", 80), ("HS code", 18), ("Packages", 16), ("L × W × H cm", 26), ("CBM", 16), ("Gross kg", 18)], rows, foot),
+              Spacer(1, 8), Paragraph(esc("Marks: the room code, the order and the box number printed on each box's sticker."), T["small"])]
+    doc.build(story)
+    return buf.getvalue()
+
+
+def _hs(m, cat):
+    ln = next((x for x in m["lines"] if x.category == cat), None)
+    return (ln.hs + ("*" if ln.hs_suggested else "")) if ln and ln.hs else ""

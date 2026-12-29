@@ -812,6 +812,12 @@ class Shipment(Base):
     delivered_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # delivered to site
     cost: Mapped[float] = mapped_column(Float, default=0.0)  # freight and charges, CNY
     notes: Mapped[str] = mapped_column(Text, default="")
+    # the shipping manifest (manifest.py): '' = the defaults it works out (studio, client and project address)
+    shipper: Mapped[str] = mapped_column(Text, default="")
+    consignee: Mapped[str] = mapped_column(Text, default="")
+    notify: Mapped[str] = mapped_column(Text, default="")
+    incoterm: Mapped[str] = mapped_column(String(20), default="")
+    invoice_no: Mapped[str] = mapped_column(String(40), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     project: Mapped["Project"] = relationship(back_populates="shipments")
     cartons: Mapped[list["Carton"]] = relationship(back_populates="shipment", order_by="Carton.id")
@@ -955,3 +961,4 @@ class ListEntry(Base):
     num2: Mapped[float] = mapped_column(Float, default=0.0)
     flag: Mapped[bool] = mapped_column(Boolean, default=False)
     rate: Mapped[float] = mapped_column(Float, default=0.0)  # a container's freight price, CNY (0 = not known yet)
+    code: Mapped[str] = mapped_column(String(20), default="")  # a category's HS code for the shipping manifest ('' = suggested)

@@ -175,7 +175,12 @@ app/packing_plan.py    the packing estimate: known(p, views) → Spec per produc
                        (source "shop"); save_estimate (source "estimate", clear=1)
 app/pdf/boxes.py       stickers() (A4, 2 × 3, English + Chinese) and packing_list() (装箱单) of an order's boxes; Chinese text uses
                        theme.CJK / zh() (a subset font: tools/make_cjk_font.py rebuilds it, the suite checks every character is in it)
-app/pdf/shipping.py    the loading list of a shipment (facts, tiles, boxes by room with drawn Tick squares for loading / receiving)
+app/pdf/shipping.py    the loading list of a shipment (facts, tiles, boxes by room with drawn Tick squares for loading / receiving);
+                       manifest_pdf (commercial invoice, then packing list, from manifest.build)
+app/manifest.py        the shipping manifest of a shipment: build(p, studio, s, bx) (parties() with defaults, a Box per carton with its marks,
+                       an invoice Line per category: HS code from ListEntry.code else suggest_hs() (HS_SUGGEST, marked suggested), qty by unit,
+                       packages (whole, largest remainder), kg / CBM shared by value, USD = unit_price × qty / boxes naming the line / rate;
+                       warnings), workbook() (Excel: Commercial invoice, Packing list); routes /shipments/<s>/manifest.pdf|.xlsx
 app/templates/         base.html = app shell (desktop sidebar, top bar + project switcher, phone bottom tab bar,
                        "More" sheet, inline SVG icon sprite, public bar for share pages) + pages
                        (capture.html, drafts.html for quick capture; projects/images.html = Images & plans,
@@ -479,6 +484,8 @@ ALTER TABLE cartons ADD COLUMN box_no INTEGER NOT NULL DEFAULT 0;               
 ALTER TABLE orders ADD COLUMN plan_slot VARCHAR(12) / shipment_id INTEGER;               -- the container plan: pinned slot, planned shipment
 ALTER TABLE projects ADD COLUMN lcl_rate FLOAT / plan_split BOOLEAN;                       -- LCL price per CBM; the plan may split an order
 ALTER TABLE project_lists ADD COLUMN rate FLOAT NOT NULL DEFAULT 0;                        -- a container's freight price, CNY
+ALTER TABLE project_lists ADD COLUMN code VARCHAR(20) NOT NULL DEFAULT '';                 -- a category's HS code (shipping manifest)
+ALTER TABLE shipments ADD COLUMN shipper / consignee / notify TEXT, incoterm VARCHAR(20), invoice_no VARCHAR(40);  -- the manifest ('' = defaults)
 ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;                         -- db.TEXT_COLUMNS (Postgres only)
 -- new tables (create_all): payment_allocations, product_packing, products, quotes, purchases, orders, shipments, project_lists, quotations, quotation_lines, quote_matches, quotation_uploads, quotation_line_also
 ```

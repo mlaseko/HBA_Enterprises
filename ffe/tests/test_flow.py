@@ -2199,6 +2199,24 @@ def flow(c):
     r=c.get(f"/p/{pid_s}/shipments/{ssid}/loading.pdf"); t=pdf_text(r.content)
     assert r.status_code==200 and r.headers["content-type"]=="application/pdf" and "LOADING LIST" in t and "Shipment 1" in t and "TCNU7731042" in t and "BOX 1 OF 2" in t and "Kitchen" in t, t[:400]
     assert "Baiyun Warehouse" in pdf_text(c2.get(f"/s/{stok}/packing.pdf").content)
+    # the shipping manifest: commercial invoice + packing list, PDF and Excel, parties defaulted then typed, HS codes
+    h=c.get(f"/p/{pid_s}/shipments/{ssid}").text; assert 'id="manifest"' in h and "manifest.pdf" in h and "manifest.xlsx" in h
+    from app import manifest as _mfm
+    from app.models import Shipment as _Shp, Project as _P_
+    assert _mfm.suggest_hs("Tiles")[0]=="6907" and _mfm.suggest_hs("Lighting", "Chandelier")[0]=="9405" and _mfm.suggest_hs("Zzz")==("","")
+    r=c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.pdf"); t=pdf_text(r.content)
+    assert r.status_code==200 and "COMMERCIAL INVOICE" in t and "PACKING LIST" in t and "SH001" in t and "Same as consignee" in t and "TCNU7731042" in t, t[:600]
+    r=c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.xlsx"); _mw=openpyxl.load_workbook(io.BytesIO(r.content))
+    assert _mw.sheetnames==["Commercial invoice","Packing list"]
+    _inv=[row for row in _mw["Commercial invoice"].iter_rows(values_only=True)]; _hi=[k for k,row in enumerate(_inv) if row[0]=="No."][0]
+    _tot=[row for row in _inv if row[1]=="Total"][0]
+    assert _tot[4]==sum(row[4] for row in _inv[_hi+1:] if isinstance(row[0], int)) and _tot[4]>=1 and _tot[7]>0, _inv  # packages add up; priced lines carry a value
+    r=c.post(f"/p/{pid_s}/shipments/{ssid}", data={"mode":"40ft HC","container_no":"TCNU7731042","consignee":"Client Ltd\nPlot 5, Dar es Salaam","shipper":"HBA Interiors","notify":"","incoterm":"cif","invoice_no":"INV-77"}, follow_redirects=False)
+    db=P_(); _sx=db.get(_Shp, ssid); assert _sx.consignee.startswith("Client Ltd") and _sx.incoterm=="CIF" and _sx.invoice_no=="INV-77" and _sx.container_no=="TCNU7731042"; db.close()
+    t=pdf_text(c.get(f"/p/{pid_s}/shipments/{ssid}/manifest.pdf").content); assert "INV-77" in t and "Client Ltd" in t and "HBA Interiors" in t and "CIF" in t
+    _cat=[e for e in P_().get(_P_, pid_s).list_rows if e.kind=="category"][0]
+    c.post(f"/p/{pid_s}/lists/category/{_cat.id}", data={"name":_cat.name,"allowance":"0","hs":"9999.99"})
+    assert [e for e in P_().get(_P_, pid_s).list_rows if e.id==_cat.id][0].code=="9999.99" and 'name="hs"' in c.get(f"/p/{pid_s}/lists").text
     r=c.get(f"/p/{pid_s}/buying/schedule.pdf?cur=USD"); t=pdf_text(r.content)
     assert r.status_code==200 and "PURCHASE SCHEDULE" in t and "Ship Tiles" in t and "Floor tile" in t and "USD" in t and "By shop" in t, t[:400]
     db=P_(); db.get(_S, sts).city="Foshan - Lecong"; db.commit(); db.close()

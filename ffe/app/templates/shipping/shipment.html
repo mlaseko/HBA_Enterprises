@@ -16,6 +16,7 @@
   <div class="actions">
     <span class="badge" style="--c:{{ STAGE_COLORS[sv.stage] }}" title="{{ STAGE_HELP[sv.stage] }}">{{ sv.stage }}</span>
     <a class="btn sec" href="/p/{{ p.id }}/shipments/{{ s.id }}/loading.pdf" target="_blank"><svg class="ic"><use href="#i-file"/></svg>Loading list</a>
+    <a class="btn sec" href="#manifest"><svg class="ic"><use href="#i-file"/></svg>Shipping manifest</a>
   </div>
 </div>
 {{ tabs(p, 'shipments') }}
@@ -157,6 +158,26 @@
       <div class="span2"><label>Notes</label><input class="in" type="text" name="notes" value="{{ s.notes }}" placeholder="Booking no., clearing agent, anything to remember"></div>
     </div>
     <div class="form-actions"><button class="btn"><svg class="ic"><use href="#i-check"/></svg>Save</button><span class="small muted">The loaded date makes its rooms Shipped; clearing it sends them back.</span></div>
+  </form>
+</section>
+
+<section class="bu-sec" id="manifest">
+  <form method="post" action="/p/{{ p.id }}/shipments/{{ s.id }}" class="card">
+    <div class="row between"><h2 class="mb-0">Shipping manifest</h2>
+      <span class="row"><a class="btn sm" href="/p/{{ p.id }}/shipments/{{ s.id }}/manifest.pdf" target="_blank"><svg class="ic"><use href="#i-file"/></svg>PDF</a>
+        <a class="btn sm sec" href="/p/{{ p.id }}/shipments/{{ s.id }}/manifest.xlsx"><svg class="ic"><use href="#i-download"/></svg>Excel</a></span></div>
+    <p class="small muted">The commercial invoice and packing list for the forwarder and customs: {{ mf.lines|length }} line{{ 's' if mf.lines|length != 1 }} of goods, {{ mf.count }} package{{ 's' if mf.count != 1 }}, {{ mf.kg|num(0) }} kg, {{ '%.2f'|format(mf.cbm) }} CBM, ${{ mf.value|num(0) }}.</p>
+    {% for w in mf.warnings %}<p class="small gold mb-0">{{ w }}</p>{% endfor %}
+    {% for f in ('container_no','seal_no','bl_no','forwarder','vessel','port_from','port_to','notes') %}<input type="hidden" name="{{ f }}" value="{{ s[f] }}">{% endfor %}
+    <input type="hidden" name="mode" value="{{ s.mode }}"><input type="hidden" name="cost" value="{{ s.cost|plain if s.cost else '' }}">
+    <div class="grid g3 stack mt">
+      <div><label>Shipper</label><textarea class="in" name="shipper" rows="3" placeholder="{{ mf.default.shipper }}">{{ s.shipper }}</textarea></div>
+      <div><label>Consignee</label><textarea class="in" name="consignee" rows="3" placeholder="{{ mf.default.consignee }}">{{ s.consignee }}</textarea></div>
+      <div><label>Notify party</label><textarea class="in" name="notify" rows="3" placeholder="Same as consignee">{{ s.notify }}</textarea></div>
+      <div><label>Invoice no.</label><input class="in" type="text" name="invoice_no" value="{{ s.invoice_no }}" placeholder="{{ mf.default.invoice_no }}"></div>
+      <div><label>Incoterm</label><input class="in" type="text" name="incoterm" value="{{ s.incoterm }}" placeholder="FOB" list="dl-inco"><datalist id="dl-inco"><option>FOB</option><option>EXW</option><option>CIF</option><option>CFR</option><option>DAP</option></datalist></div>
+    </div>
+    <div class="form-actions"><button class="btn"><svg class="ic"><use href="#i-check"/></svg>Save</button><span class="small muted">Left empty: the studio ships, the client receives at the project's address. HS codes come from the categories on the <a href="/p/{{ p.id }}/lists#categories">Lists page</a>.</span></div>
   </form>
 </section>
 

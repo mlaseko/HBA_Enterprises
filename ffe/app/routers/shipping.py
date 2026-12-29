@@ -88,7 +88,17 @@ def shipment_page(request: Request, shipment_id: int, p: Project = Depends(get_p
     others = [x for x in sh.views(p, bx) if x.s.id != s.id and x.stage == "Planning"]
     return render(request, "shipping/shipment.html", p=p, s=s, sv=sv, bx=bx, wait_groups=sh.by_supplier(wait), wait_tot=sh.totals(wait),
                   shop_groups=sh.by_supplier(shop), more=bool(more), others=others, today=date.today().isoformat(), MODES=lists.ship_modes(p),
-                  STAGES=sh.STAGES, STAGE_COLORS=sh.STAGE_COLORS, STAGE_HELP=sh.STAGE_HELP, studio=get_settings(db), ok=ok[:200], err=err[:200])
+                  STAGES=sh.STAGES, STAGE_COLORS=sh.STAGE_COLORS, STAGE_HELP=sh.STAGE_HELP, studio=get_settings(db), ok=ok[:200], err=err[:200],
+                  mf=_manifest_summary(db, p, s, bx))
+
+
+def _manifest_summary(db: Session, p: Project, s, bx) -> dict:
+    from .. import manifest
+    studio = get_settings(db)
+    m = manifest.build(p, studio, s, bx)
+    blank = type(s)(number=s.number, shipper="", consignee="", notify="", incoterm="", invoice_no="")
+    m["default"] = manifest.parties(p, studio, blank)
+    return m
 
 
 @router.post("/p/{project_id}/shipments/{shipment_id}")
@@ -103,6 +113,11 @@ async def save_shipment(request: Request, shipment_id: int, p: Project = Depends
     for f, n in (("forwarder", 160), ("vessel", 120), ("port_from", 120), ("port_to", 120)):
         setattr(s, f, (form.get(f) or "").strip()[:n])
     s.notes = (form.get("notes") or "").strip()
+    if "consignee" in form:  # the manifest's details ('' = the defaults manifest.parties works out)
+        for f, n in (("shipper", 600), ("consignee", 600), ("notify", 600)):
+            setattr(s, f, (form.get(f) or "").strip()[:n])
+        s.incoterm = (form.get("incoterm") or "").strip().upper()[:20]
+        s.invoice_no = (form.get("invoice_no") or "").strip()[:40]
     s.cost = max(0.0, ffloat(form.get("cost"), 0))
     if form.get("mode") in lists.ship_modes(p):
         s.mode = form.get("mode")
@@ -239,3 +254,34 @@ def loading_pdf(request: Request, shipment_id: int, p: Project = Depends(get_pro
     if err:
         return build_error(request, p, "loading list", err)
     return Response(data, media_type="application/pdf", headers=content_disposition(f"Loading-list-{sv.name}-{p.name}.pdf", inline=True))
+
+
+def _manifest(db: Session, p: Project, s):
+    from .. import manifest
+    return manifest.build(p, get_settings(db), s, sh.Boxes(p))
+
+
+@router.get("/p/{project_id}/shipments/{shipment_id}/manifest.xlsx")
+def manifest_xlsx(request: Request, shipment_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    """The shipping manifest as Excel: commercial invoice + packing list (manifest.py)."""
+    from fastapi.responses import Response
+    from .. import manifest
+    s = _shipment(db, p, shipment_id)
+    if s is None:
+        return _to(p)
+    data = manifest.workbook(p, get_settings(db), s, _manifest(db, p, s))
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers=content_disposition(f"Shipping-manifest-{sh.name(s)}-{p.name}.xlsx"))
+
+
+@router.get("/p/{project_id}/shipments/{shipment_id}/manifest.pdf")
+def manifest_pdf(request: Request, shipment_id: int, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    from fastapi.responses import Response
+    from ..pdf.shipping import manifest_pdf as build_pdf
+    s = _shipment(db, p, shipment_id)
+    if s is None:
+        return _to(p)
+    data, err = try_build(build_pdf, p, get_settings(db), s, _manifest(db, p, s))
+    if err:
+        return build_error(request, p, "shipping manifest", err)
+    return Response(data, media_type="application/pdf", headers=content_disposition(f"Shipping-manifest-{sh.name(s)}-{p.name}.pdf", inline=True))

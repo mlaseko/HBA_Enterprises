@@ -371,6 +371,7 @@ TIPS = {
                "Press <b>Loaded today</b> when it leaves the warehouse (its rooms become Shipped), then <b>Sailed</b>, <b>Arrived</b> and <b>Delivered</b>.",
                "On site, tap the square of each box as it is checked, or <b>Room received</b> for a whole room: its items become Received."],
         tips=["<b>Loading list</b> is the PDF for the warehouse and the forwarder: every box by room, with a tick for loading and for receiving.",
+              "<b>Shipping manifest</b> (PDF or Excel) is the commercial invoice and packing list for the forwarder and customs: the goods by category with HS code, quantity, packages, weight, volume and value in USD, then every box with its marks. Type the shipper, consignee, notify party, invoice number and Incoterm in its card (empty: the studio ships, the client receives at the project's address), and the HS codes per category on the Lists page.",
               "<b>Undo the last step</b> takes a date back; undoing the loading sends its rooms back to the status their orders give them."]),
     "lists": dict(
         title="Lists", anchor="lists",

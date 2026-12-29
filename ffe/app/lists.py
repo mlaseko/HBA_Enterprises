@@ -287,7 +287,7 @@ def _users(kind: str, n: int) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
-def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: float = 0.0, flag: bool = False, rate: float = 0.0) -> tuple[str, str]:
+def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: float = 0.0, flag: bool = False, rate: float = 0.0, code: str = "") -> tuple[str, str]:
     """(ok, err) messages for the page."""
     _ensure(db, p)
     name = _clean(kind, name)
@@ -298,7 +298,7 @@ def add(db: Session, p: Project, kind: str, name: str, num: float = 0.0, num2: f
     es = entries(p, kind)
     if any(e.name.lower() == name.lower() for e in es):
         return "", f'"{name}" is already in the list.'
-    p.list_rows.append(ListEntry(kind=kind, name=name, sort=max((e.sort for e in es), default=-1) + 1, num=num, num2=num2, flag=flag, rate=rate))
+    p.list_rows.append(ListEntry(kind=kind, name=name, sort=max((e.sort for e in es), default=-1) + 1, num=num, num2=num2, flag=flag, rate=rate, code=code))
     db.flush()
     return f'"{name}" added.', ""
 
