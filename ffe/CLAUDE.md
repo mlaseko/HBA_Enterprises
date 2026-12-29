@@ -476,6 +476,9 @@ ALTER TABLE products ADD COLUMN cheaper VARCHAR(240) NOT NULL DEFAULT '';       
 ALTER TABLE products ADD COLUMN cheaper_price FLOAT NOT NULL DEFAULT 0;                    -- the budget price per unit for it (CNY)
 ALTER TABLE cartons ADD COLUMN order_id INTEGER;                                          -- the order a box came from (the shop's packing list)
 ALTER TABLE cartons ADD COLUMN box_no INTEGER NOT NULL DEFAULT 0;                        -- its number within the order (Box 3 of 12)
+ALTER TABLE orders ADD COLUMN plan_slot VARCHAR(12) / shipment_id INTEGER;               -- the container plan: pinned slot, planned shipment
+ALTER TABLE projects ADD COLUMN lcl_rate FLOAT / plan_split BOOLEAN;                       -- LCL price per CBM; the plan may split an order
+ALTER TABLE project_lists ADD COLUMN rate FLOAT NOT NULL DEFAULT 0;                        -- a container's freight price, CNY
 ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;                         -- db.TEXT_COLUMNS (Postgres only)
 -- new tables (create_all): payment_allocations, product_packing, products, quotes, purchases, orders, shipments, project_lists, quotations, quotation_lines, quote_matches, quotation_uploads, quotation_line_also
 ```
@@ -1139,6 +1142,15 @@ ALTER TABLE cartons ALTER COLUMN item_codes / contents TYPE TEXT;               
   (`POST /orders/<o>/volume/<product>`), the Excel (`/volume.xlsx`, `Our ref` = `P<product id>`, meta kind "packing details") and its
   upload (`POST /orders/<o>/volume` → `buying/volume_preview.html`, base64 `data`, `apply=1`). Shipments page `#planned`
   (`pp.overview`). Quotation figures are read on the fly, never stored; nothing is guessed for a product with no figures.
+- **Container plan.** `app/container_plan.py` on the Packing tab (`buying/_container_plan.html`, `routers/orders._container_plan`): `board()` rows
+  carry `parts` (the products with figures, plus the packing list's boxes as one part) and `unknown_value`; `plan(p, board, opt, split, allow)`
+  sends orders ≤ `SMALL_CBM` LCL while under `lists.lcl_up_to`, tries every mix of `lists.containers` up to `MAX_CONTAINERS` (a remainder LCL,
+  no option with a container to spare), `_fill` (pinned `Order.plan_slot` c1… first, orders with a ready date first-fit by date, the rest
+  biggest first into the container left emptiest by its tighter measure; split by product when `Project.plan_split`), ranks by
+  `lists.rates` (`ListEntry.rate`) + `lists.lcl_rate` (`Project.lcl_rate`) when every price is known, else `rough_cost` + `LCL_SHARE`;
+  the allowance for products without figures is their value × the known m³ / kg per CNY (`Piece.guess`). `make_shipments` replaces the
+  plan's earlier shipments still in Planning (notes start with `PLAN_NOTE`), sets `Order.shipment_id` (`slot_of`) and puts the order's boxes
+  on; `packing_list.apply` puts newly listed boxes on that shipment while it is in Planning.
 
 ## Backlog (in priority order)
 

@@ -56,7 +56,8 @@ def _date(v: str) -> date | None:
 
 
 @router.get("/p/{project_id}/orders")
-def orders_page(request: Request, p: Project = Depends(get_project), db: Session = Depends(get_db), ok: str = "", err: str = "", tab: str = ""):
+def orders_page(request: Request, p: Project = Depends(get_project), db: Session = Depends(get_db), ok: str = "", err: str = "", tab: str = "",
+                opt: int = 0, allow: int = 1):
     led = bz.Ledger(p)
     ovs = od.views(p, led)
     confirmed = [ov for ov in ovs if ov.o.confirmed]
@@ -65,12 +66,68 @@ def orders_page(request: Request, p: Project = Depends(get_project), db: Session
     return render(request, "buying/orders.html", p=p, ovs=ovs, ready=od.unordered(p, led, ovs), money=money,
                   by_stage=[(s, [ov for ov in ovs if ov.stage == s]) for s in od.STAGES], STAGE_COLORS=od.STAGE_COLORS,
                   STAGE_HELP=od.STAGE_HELP, ok=ok[:200], err=err[:200], tab=tab if tab in ("later", "packing") else "orders",
-                  pk=_packing_board(p, ovs) if tab == "packing" else None)
+                  pk=(pk := _packing_board(p, ovs)) if tab == "packing" else None,
+                  cp=_container_plan(p, pk, opt, allow) if tab == "packing" else None)
 
 
 def _packing_board(p: Project, ovs: list) -> dict:
     from .. import packing_plan as pp
     return pp.board(p, ovs)
+
+
+def _container_plan(p: Project, pk: dict, opt: int = 0, allow: int = 1) -> dict:
+    from .. import container_plan as cp
+    from .. import lists
+    pl = cp.plan(p, pk, opt, allow=bool(allow))
+    pl["containers"] = lists.containers(p)
+    pl["planned"] = {s.id: s for s in p.shipments}
+    return pl
+
+
+def _plan_to(p: Project, opt: int = 0, allow: int = 1, ok: str = "", err: str = ""):
+    q = ["tab=packing"] + ([f"opt={opt}"] if opt else []) + ([] if allow else ["allow=0"])
+    q += [f"ok={urlquote(ok)}"] if ok else ([f"err={urlquote(err)}"] if err else [])
+    return redirect(f"/p/{p.id}/orders?" + "&".join(q) + "#plan")
+
+
+@router.post("/p/{project_id}/orders/plan/slot")
+async def plan_slot(request: Request, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    """Pin an order of the container plan: '' = let the plan choose, 'lcl', or 'c1', 'c2'… (a container of the plan)."""
+    form = await request.form()
+    o = _order(db, p, fint(form.get("order_id")) or 0)
+    slot = str(form.get("slot") or "").strip().lower()
+    if o is None or not (slot in ("", "lcl") or (slot[:1] == "c" and slot[1:].isdigit())):
+        return _plan_to(p, fint(form.get("opt")) or 0, fint(form.get("allow"), 1), err="Choose where the order goes.")
+    o.plan_slot = slot
+    db.commit()
+    return _plan_to(p, fint(form.get("opt")) or 0, fint(form.get("allow"), 1))
+
+
+@router.post("/p/{project_id}/orders/plan/split")
+async def plan_split(request: Request, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    """May the plan split an order between containers when it does not fit whole (kept per project)."""
+    form = await request.form()
+    p.plan_split = form.get("split") in ("1", "on", "true")
+    db.commit()
+    return _plan_to(p, 0, fint(form.get("allow"), 1))
+
+
+@router.post("/p/{project_id}/orders/plan/shipments")
+async def plan_shipments(request: Request, p: Project = Depends(get_project), db: Session = Depends(get_db)):
+    """The chosen option of the container plan becomes planned shipments (Delivery › Shipments)."""
+    from .. import container_plan as cp
+    from .. import shipping
+    form = await request.form()
+    opt, allow = fint(form.get("opt")) or 0, fint(form.get("allow"), 1)
+    pl = cp.plan(p, _packing_board(p, od.views(p, bz.Ledger(p))), opt, allow=bool(allow))
+    if not pl["chosen"]:
+        return _plan_to(p, opt, allow, err="Nothing to plan yet: the confirmed orders need packing figures first.")
+    n, boxes = cp.make_shipments(db, p, pl["chosen"])
+    shipping.settle(db, p, [])
+    db.commit()
+    return _plan_to(p, opt, allow, ok=f"{n} planned shipment{'s' if n != 1 else ''} made"
+                    + (f", {boxes} box{'es' if boxes != 1 else ''} put on them" if boxes else "")
+                    + ": the orders' boxes join them as their packing lists come in.")
 
 
 @router.post("/p/{project_id}/orders/new")

@@ -27,7 +27,8 @@ def _values(kind: str, form) -> dict:
     if kind == "unit":
         return dict(flag=form.get("whole") in ("1", "on", "true"))
     if kind == "container":
-        return dict(num=max(0.0, ffloat(form.get("cbm"), 0.0)), num2=max(0.0, ffloat(form.get("kg"), 0.0)))
+        return dict(num=max(0.0, ffloat(form.get("cbm"), 0.0)), num2=max(0.0, ffloat(form.get("kg"), 0.0)),
+                    rate=max(0.0, ffloat(form.get("rate"), 0.0)))
     return {}
 
 
@@ -51,6 +52,8 @@ async def save_defaults(request: Request, p: Project = Depends(get_project), db:
     p.soon_days = max(0, min(90, fint(form.get("soon_days"), lists.soon_days(p))))
     p.balance_days = max(0, min(120, fint(form.get("balance_days"), lists.balance_days(p))))
     p.lcl_up_to = max(0.0, min(100.0, ffloat(form.get("lcl_up_to"), lists.lcl_up_to(p))))
+    if "lcl_rate" in form:
+        p.lcl_rate = max(0.0, ffloat(form.get("lcl_rate"), 0.0))
     db.commit()
     return _back(p, "defaults", ok="Defaults saved.")
 

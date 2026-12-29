@@ -1,0 +1,50 @@
+{# The container plan (container_plan.plan): the options compared, the chosen one's containers with the orders in each, the small
+   orders sent LCL, loading notes; pins (Order.plan_slot), the split switch and Create shipments. #}
+{% set ch = cp.chosen %}{% set qs = ('&allow=0' if not cp.allow else '') %}
+<section class="card cp" id="plan">
+  <div class="row between"><h2 class="mb-0">Container plan{% if ch %} <span class="h-note">{{ ch.label }}</span>{% endif %}</h2>
+    <form method="post" action="/p/{{ p.id }}/orders/plan/split" class="inl small"><input type="hidden" name="allow" value="{{ 1 if cp.allow else 0 }}">
+      <input type="hidden" name="split" value="{{ 0 if cp.split else 1 }}">
+      <button class="btn sm ghost" title="When an order does not fit whole, may its products go in different containers?"><svg class="ic sm"><use href="#i-{{ 'check' if cp.split else 'x' }}"/></svg>Split orders when needed: {{ 'on' if cp.split else 'off' }}</button></form></div>
+  {% if not cp.options %}
+  <p class="muted mb-0 mt">No option yet: {% if cp.orders %}the load is more than four containers and an LCL share can take{% else %}the confirmed orders need packing figures first{% endif %}.</p>
+  {% else %}
+  <div class="cp-opts mt" role="list">{% for o in cp.options %}
+    <a role="listitem" class="cp-opt{{ ' on' if loop.index0 == cp.index }}" href="/p/{{ p.id }}/orders?tab=packing&opt={{ loop.index0 }}{{ qs }}#plan"{% if loop.index0 == cp.index %} aria-current="true"{% endif %}>
+      <b>{{ o.label }}</b>
+      <span class="small">{% if o.cost is not none %}¥{{ o.cost|num(0) }}{% else %}{{ o.n }} container{{ 's' if o.n != 1 }} · {{ o.space|num(0) }} m³ of space{% endif %}{% if loop.first %} · <span class="cp-best">{{ 'cheapest' if cp.priced else 'suggested' }}</span>{% endif %}</span></a>{% endfor %}
+  </div>
+  <p class="small muted mt mb-0">{% if cp.priced %}Ranked by the freight prices on the <a href="/p/{{ p.id }}/lists#containers">Lists page</a>.{% else %}Ranked by a typical price ratio (a 40ft about 1.4 × a 20ft, LCL about a twelfth of a 20ft per m³) until the forwarder's prices are on the <a href="/p/{{ p.id }}/lists#containers">Lists page</a>{% if cp.missing_rates %}: {{ cp.missing_rates|join(', ') }}{% if not cp.lcl_rate %}, LCL per m³{% endif %} to fill in{% elif not cp.lcl_rate %}: LCL per m³ to fill in{% endif %}.{% endif %}
+    {% if cp.allowance.products %} Includes about {{ cp.allowance.cbm|num(1) }} m³ · {{ cp.allowance.kg|num(0) }} kg allowed for {{ cp.allowance.products }} product{{ 's' if cp.allowance.products != 1 }} without figures, by their value. <a href="/p/{{ p.id }}/orders?tab=packing&allow=0#plan">Plan without it</a>{% elif not cp.allow %} Products without figures are left out. <a href="/p/{{ p.id }}/orders?tab=packing#plan">Allow for them</a>{% endif %}</p>
+
+  {% set slots = [('', 'Let the plan choose'), ('lcl', 'LCL (shared)')] %}{% for b in ch.boxes %}{% set _ = slots.append(('c' ~ loop.index, 'Container ' ~ loop.index ~ ' · ' ~ b.mode)) %}{% endfor %}
+  {% macro move(ov) %}<details class="cp-move"><summary class="small">Move</summary>
+    <form method="post" action="/p/{{ p.id }}/orders/plan/slot" class="row small"><input type="hidden" name="order_id" value="{{ ov.o.id }}"><input type="hidden" name="opt" value="{{ cp.index }}"><input type="hidden" name="allow" value="{{ 1 if cp.allow else 0 }}">
+      <select class="in" name="slot" aria-label="Where {{ ov.ref }} goes">{% for k, t in slots %}<option value="{{ k }}"{{ ' selected' if (ov.o.plan_slot or '') == k }}>{{ t }}</option>{% endfor %}</select>
+      <button class="btn sm sec">Move</button></form></details>{% endmacro %}
+  {% macro rows(pieces) %}<div class="cp-rows">{% for x in pieces %}
+    <div class="cp-row"><a class="b" href="/p/{{ p.id }}/orders/{{ x.ov.o.id }}" data-quick>{{ x.ov.ref }}</a>{% if x.ov.title %} <span class="od-desc">{{ x.ov.title }}</span>{% endif %}
+      {% if not x.whole %}<span class="pill" title="Split: this part only">{{ x.names[0] }}</span>{% endif %}{% if x.guess %}<span class="pill" title="Includes an allowance, by value, for products without packing figures">partly guessed</span>{% endif %}{% if x.ov.o.plan_slot %}<span class="pill" title="Pinned here">pinned</span>{% endif %}{% if x.ov.o.id in cp.early %}<span class="pill" title="A small order: it can sail as soon as it is ready">small</span>{% endif %}
+      <span class="cp-n small">{{ x.cbm|num(2) }} m³ · {{ x.kg|num(0) }} kg{% if x.ov.o.ready_date %} · ready {{ x.ov.o.ready_date.strftime('%d %b') }}{% endif %}</span>{% if x.whole %}{{ move(x.ov) }}{% endif %}</div>{% endfor %}</div>{% endmacro %}
+
+  <div class="cp-boxes mt">{% for b in ch.boxes %}
+    <article class="cp-box">
+      <div class="row between"><h3 class="mb-0">Container {{ loop.index }} · {{ b.mode }}</h3><span class="small muted">{% if b.rate %}¥{{ b.rate|num(0) }}{% endif %}{% if b.ready %} · all ready by {{ b.ready.strftime('%d %b %Y') }}{% endif %}</span></div>
+      <div class="sp-fill{{ ' over' if b.pct > 100 }}"><span class="bar"><i style="width:{{ [b.pct, 100]|min }}%"></i></span><span class="l">{{ b.cbm|num(1) }} of {{ b.cap|num(0) }} m³ · {{ b.pct }}%</span></div>
+      {% if b.pct_kg is not none %}<div class="sp-fill kg{{ ' over' if b.pct_kg > 100 }}"><span class="bar"><i style="width:{{ [b.pct_kg, 100]|min }}%"></i></span><span class="l">{{ b.kg|num(0) }} of {{ b.cap_kg|num(0) }} kg · {{ b.pct_kg }}%</span></div>{% endif %}
+      {{ rows(b.pieces) }}
+      {% for n in b.notes %}<p class="small cp-note mb-0">{{ n }}</p>{% endfor %}
+    </article>{% endfor %}
+    {% if ch.lcl %}<article class="cp-box lcl">
+      <div class="row between"><h3 class="mb-0">LCL · shared container</h3><span class="small muted">{{ ch.lcl_cbm|num(1) }} m³ · {{ ch.lcl_kg|num(0) }} kg{% if cp.lcl_rate %} · about ¥{{ (ch.lcl_cbm * cp.lcl_rate)|num(0) }}{% endif %}</span></div>
+      <p class="small muted mb-0">The small orders: they are usually ready first and need not wait for the containers.</p>
+      {{ rows(ch.lcl) }}
+    </article>{% endif %}
+  </div>
+  <form method="post" action="/p/{{ p.id }}/orders/plan/shipments" class="form-actions" data-confirm="Make the shipments of this plan? {{ ch.label }} becomes {{ ch.boxes|length + (1 if ch.lcl else 0) }} planned shipment(s) on Delivery › Shipments. Shipments an earlier plan made that are still in planning are replaced; the orders' boxes join their shipment as the packing lists come in.">
+    <input type="hidden" name="opt" value="{{ cp.index }}"><input type="hidden" name="allow" value="{{ 1 if cp.allow else 0 }}">
+    <button class="btn"><svg class="ic"><use href="#i-truck"/></svg>Create shipments from this plan</button>
+    <a class="btn ghost" href="/p/{{ p.id }}/shipments">Shipments</a>
+  </form>
+  {% endif %}
+</section>

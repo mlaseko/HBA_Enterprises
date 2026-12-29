@@ -110,27 +110,29 @@
 <section class="card" id="containers">
   <div class="row between"><h2 class="mb-0">Containers <span class="h-note">{{ boxes|length }}</span></h2><span class="small muted">What a shipment can travel in, with what it takes. Smallest first.</span></div>
   <div class="tbl mt"><table class="floors ls">
-    <thead><tr><th>Name</th><th class="num">Takes (CBM)</th><th class="num">Payload (kg)</th><th class="num">Shipments</th><th></th></tr></thead>
+    <thead><tr><th>Name</th><th class="num">Takes (CBM)</th><th class="num">Payload (kg)</th><th class="num">Freight (CNY)</th><th class="num">Shipments</th><th></th></tr></thead>
     <tbody>
     {% for e in boxes %}{% set n = used['container'].get(e.name, 0) %}
     <tr>
       <td><form method="post" action="/p/{{ p.id }}/lists/container/{{ e.id }}" class="inl" id="ls-k{{ e.id }}"><input class="in nm" type="text" name="name" value="{{ e.name }}" maxlength="20" aria-label="Name of the container" required></form></td>
       <td class="num"><input class="in ls-num" type="number" name="cbm" form="ls-k{{ e.id }}" value="{{ '%g'|format(e.num or 0) }}" min="0" step="0.5" inputmode="decimal" aria-label="CBM {{ e.name }} takes"></td>
       <td class="num"><input class="in ls-num" type="number" name="kg" form="ls-k{{ e.id }}" value="{{ '%g'|format(e.num2 or 0) }}" min="0" step="100" inputmode="decimal" aria-label="Payload of {{ e.name }}, kg"></td>
+      <td class="num"><input class="in ls-num" type="number" name="rate" form="ls-k{{ e.id }}" value="{{ '%g'|format(e.rate or 0) if e.rate else '' }}" min="0" step="100" inputmode="decimal" placeholder="not yet" aria-label="Freight price of a {{ e.name }}, CNY"></td>
       <td class="num">{{ n }}</td>
       <td class="nowrap right"><button class="btn sm sec" form="ls-k{{ e.id }}"><svg class="ic"><use href="#i-check"/></svg>Save</button> {{ del('container', e, n, 'shipment' if n == 1 else 'shipments', box_names) }}</td>
     </tr>
     {% endfor %}
-    <tr class="muted"><td>{{ open_modes|join(' · ') }}</td><td class="num small" colspan="2">no fixed space</td><td class="num">{{ used['container'].get('LCL', 0) + used['container'].get('Air', 0) }}</td><td class="small right">always offered</td></tr>
+    <tr class="muted"><td>{{ open_modes|join(' · ') }}</td><td class="num small" colspan="2">no fixed space</td><td class="num small">LCL{% if p.lcl_rate %} {{ '%g'|format(p.lcl_rate) }}{% else %}: not yet{% endif %} per CBM, in Defaults</td><td class="num">{{ used['container'].get('LCL', 0) + used['container'].get('Air', 0) }}</td><td class="small right">always offered</td></tr>
     </tbody>
   </table></div>
   <form method="post" action="/p/{{ p.id }}/lists/container/add" class="row mt floors-add">
     <input class="in" type="text" name="name" placeholder="New container, e.g. 45ft HC" maxlength="20" aria-label="Name of the new container" required>
     <input class="in ls-num" type="number" name="cbm" placeholder="CBM" min="0" step="0.5" inputmode="decimal" aria-label="CBM it takes" required>
     <input class="in ls-num" type="number" name="kg" placeholder="Payload kg" min="0" step="100" inputmode="decimal" aria-label="Payload, kg">
+    <input class="in ls-num" type="number" name="rate" placeholder="Freight CNY" min="0" step="100" inputmode="decimal" aria-label="Freight price, CNY">
     <button class="btn sm"><svg class="ic"><use href="#i-plus"/></svg>Add container</button>
   </form>
-  <p class="small muted mt mb-0"><b>Takes</b> is what fits in practice, not the inside volume (a 20ft holds about 33 CBM, takes about 28 with cartons). The Shipments page suggests the smallest container the waiting boxes fit, and each shipment's fill bars read these numbers.</p>
+  <p class="small muted mt mb-0"><b>Takes</b> is what fits in practice, not the inside volume (a 20ft holds about 33 CBM, takes about 28 with cartons). The Shipments page suggests the smallest container the waiting boxes fit, and each shipment's fill bars read these numbers. <b>Freight</b> is the forwarder's price per container: the container plan (Orders › Packing) ranks its options by it.</p>
 </section>
 
 <form method="post" action="/p/{{ p.id }}/lists/defaults" class="card" id="defaults">
@@ -140,6 +142,7 @@
     <div><label for="d-soon">Warn this many days ahead</label><div class="ls-pct"><input id="d-soon" class="in" type="number" name="soon_days" value="{{ p.soon_days }}" min="0" max="90" step="1" inputmode="numeric"><span class="small muted">days</span></div><div class="help">The Tracker lists an order ready, or a shipment arriving or due to sail, within this many days.</div></div>
     <div><label for="d-bal">Ask for the balance</label><div class="ls-pct"><input id="d-bal" class="in" type="number" name="balance_days" value="{{ p.balance_days }}" min="0" max="120" step="1" inputmode="numeric"><span class="small muted">days before ready</span></div><div class="help">Shops want the balance before loading: the Tracker flags it this long before the ready date.</div></div>
     <div><label for="d-lcl">Share a container (LCL) below</label><div class="ls-pct"><input id="d-lcl" class="in" type="number" name="lcl_up_to" value="{{ '%g'|format(p.lcl_up_to or 0) }}" min="0" max="100" step="0.5" inputmode="decimal"><span class="small muted">CBM</span></div><div class="help">Below this volume the Shipments page suggests LCL rather than a container of your own.</div></div>
+    <div><label for="d-lclr">LCL price</label><div class="ls-pct"><input id="d-lclr" class="in" type="number" name="lcl_rate" value="{{ '%g'|format(p.lcl_rate) if p.lcl_rate else '' }}" min="0" step="10" inputmode="decimal" placeholder="not yet"><span class="small muted">CNY per CBM</span></div><div class="help">What the forwarder charges per CBM shared in a container.</div></div>
   </div>
   <div class="form-actions"><button class="btn"><svg class="ic"><use href="#i-check"/></svg>Save defaults</button></div>
 </form>

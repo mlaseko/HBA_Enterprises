@@ -209,6 +209,7 @@ def board(p: Project, ovs: list) -> dict:
         boxes = order_boxes(p, ov.o)
         packed = set().union(*(_box_codes(c) for c in boxes)) if boxes else set()
         est_boxes, est_cbm, est_kg, unknown, unpacked, sources, from_quote = 0, 0.0, 0.0, [], [], set(), 0
+        parts, unknown_value = [], 0.0  # what the container plan places (products with figures) and the value of the rest
         for r in sim.rows:
             if r["spec"] is not None and r["spec"].source == "quote":  # the quotation's figures are not counted here
                 r = dict(r, spec=None, cbm=None, kg=None, boxes=None, missing=["size", "weight"])
@@ -218,14 +219,16 @@ def board(p: Project, ovs: list) -> dict:
             if not todo:
                 continue
             unpacked += [i.code for i in todo]
+            share = 1.0 if len(todo) == len(lines) else (sum(i.qty or 0 for i in todo) / (sum(i.qty or 0 for i in lines) or 1))
             if r["spec"] is None or r["missing"]:
                 unknown.append(r)
                 if r["spec"] is None:
+                    unknown_value += (r["total"] or 0) * share
                     continue
             sources.add(r["spec"].source)
-            share = 1.0 if len(todo) == len(lines) else (sum(i.qty or 0 for i in todo) / (sum(i.qty or 0 for i in lines) or 1))
             est_cbm += (r["cbm"] or 0) * share
             est_kg += (r["kg"] or 0) * share
+            parts.append(dict(name=r["name"], cbm=(r["cbm"] or 0) * share, kg=(r["kg"] or 0) * share, value=(r["total"] or 0) * share))
             if r["boxes"] is not None:
                 est_boxes += math.ceil(r["boxes"] * share - 1e-6)
         if boxes:
@@ -233,7 +236,10 @@ def board(p: Project, ovs: list) -> dict:
         else:
             basis = "none" if len(unknown) == len(sim.rows) else ("partial" if unknown else "estimate")
         list_cbm, list_kg = round(sum(c.cbm for c in boxes), 3), round(sum(c.weight_kg or 0 for c in boxes), 1)
-        rows.append(dict(ov=ov, sim=sim, basis=basis, label=BASIS[basis], boxes=len(boxes), list_cbm=list_cbm, list_kg=list_kg,
+        if boxes:  # the shop's boxes travel together
+            parts.insert(0, dict(name=f"{len(boxes)} box{'es' if len(boxes) != 1 else ''} of the packing list", cbm=list_cbm, kg=list_kg,
+                                 value=max(ov.total - sum(x["value"] for x in parts) - unknown_value, 0.0), boxes=True))
+        rows.append(dict(ov=ov, sim=sim, basis=basis, parts=parts, unknown_value=round(unknown_value, 2), label=BASIS[basis], boxes=len(boxes), list_cbm=list_cbm, list_kg=list_kg,
                          est_boxes=est_boxes, est_cbm=round(est_cbm, 3), est_kg=round(est_kg, 1),
                          n_boxes=len(boxes) + est_boxes, cbm=round(list_cbm + est_cbm, 2), kg=round(list_kg + est_kg, 1),
                          unknown=unknown, unpacked=unpacked, products=len(sim.rows),

@@ -6,8 +6,9 @@
   <div class="kpi"><svg class="ic"><use href="#i-box"/></svg><div class="v">{{ pk.cbm|num(2) }} m³</div><div class="l">On confirmed orders</div><div class="d">{{ pk.boxes }} boxes · {{ pk.kg|num(0) }} kg</div></div>
   <div class="kpi sage"><svg class="ic"><use href="#i-check"/></svg><div class="v">{{ pk.from_list|num(2) }} m³</div><div class="l">From packing lists</div><div class="d">{{ pk.with_list }} of {{ pk.rows|length }} orders have one</div></div>
   <div class="kpi gold"><svg class="ic"><use href="#i-file"/></svg><div class="v">{{ pk.from_est|num(2) }} m³</div><div class="l">Estimated</div><div class="d">{% if pk.nothing %}{{ pk.nothing }} order{{ 's' if pk.nothing != 1 }} with no figures yet{% else %}every order has figures{% endif %}</div></div>
-  <div class="kpi ink"><svg class="ic"><use href="#i-truck"/></svg><div class="v">{{ pk.fit.text or '—' }}</div><div class="l">How it would travel</div><div class="d">{% if pk.fit.vol is not none %}{{ pk.fit.vol }}% full by volume{% if pk.fit.wt is not none %} · {{ pk.fit.wt }}% by weight{% endif %}{% else %}{{ 'Shared container (LCL)' if pk.fit.text == 'LCL' else 'Add figures to see' }}{% endif %}</div></div>
+  <div class="kpi ink"><svg class="ic"><use href="#i-truck"/></svg><div class="v">{{ cp.chosen.label if cp and cp.chosen else (pk.fit.text or '—') }}</div><div class="l">How it would travel</div><div class="d">{% if cp and cp.chosen %}<a href="#plan">The container plan</a>{% if cp.allowance.products %} · incl. {{ cp.allowance.cbm|num(1) }} m³ allowed for products without figures{% endif %}{% else %}Add figures to see{% endif %}</div></div>
 </div>
+{% if cp %}{% include "buying/_container_plan.html" %}{% endif %}
 
 <section class="card">
   <div class="row between"><h2 class="mb-0">By order</h2><span class="small muted">{{ pk.rows|length }} confirmed order{{ 's' if pk.rows|length != 1 }}{% if pk.drafts %} · {{ pk.drafts }} draft{{ 's' if pk.drafts != 1 }} not included{% endif %}</span></div>

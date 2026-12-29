@@ -52,6 +52,8 @@ class Project(Base):
     soon_days: Mapped[int] = mapped_column(Integer, default=7)  # an order ready or a shipment arriving this close needs attention
     balance_days: Mapped[int] = mapped_column(Integer, default=14)  # flag the balance this long before an order's ready date
     lcl_up_to: Mapped[float] = mapped_column(Float, default=12.0)  # CBM: below this the boxes would go LCL, sharing a container
+    lcl_rate: Mapped[float] = mapped_column(Float, default=0.0)  # the forwarder's LCL price per CBM, CNY (0 = not known yet)
+    plan_split: Mapped[bool] = mapped_column(Boolean, default=True)  # the container plan may split an order between containers
     status: Mapped[str] = mapped_column(String(30), default="Active")
     description: Mapped[str] = mapped_column(Text, default="")
     client_token: Mapped[str] = mapped_column(String(60), default=token)
@@ -685,6 +687,8 @@ class Order(Base):
     deliver_to: Mapped[str] = mapped_column(Text, default="")
     supplier_ref: Mapped[str] = mapped_column(String(80), default="")
     title: Mapped[str] = mapped_column(String(80), default="")  # the designer's short description ("Tiles", "Windows and doors")
+    plan_slot: Mapped[str] = mapped_column(String(12), default="")  # the container plan: '' = let it choose, 'lcl', 'c1', 'c2'…
+    shipment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the planned shipment it goes on (Create shipments)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     # the version the changes are counted from (JSON, ordering.set_baseline): the order as first seen, then as confirmed or as
@@ -950,3 +954,4 @@ class ListEntry(Base):
     num: Mapped[float] = mapped_column(Float, default=0.0)
     num2: Mapped[float] = mapped_column(Float, default=0.0)
     flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    rate: Mapped[float] = mapped_column(Float, default=0.0)  # a container's freight price, CNY (0 = not known yet)

@@ -38,6 +38,11 @@ COLUMN_MIGRATIONS = [
     ("suppliers", "one_order", "BOOLEAN NOT NULL DEFAULT FALSE"),  # one order for all the shop's quotations (else one per quotation)
     ("orders", "baseline", "TEXT NOT NULL DEFAULT ''"),
     ("orders", "title", "VARCHAR(80) NOT NULL DEFAULT ''"),  # the order's short description, shown after its number
+    ("orders", "plan_slot", "VARCHAR(12) NOT NULL DEFAULT ''"),  # the container plan: '' auto, 'lcl', 'c1'…
+    ("orders", "shipment_id", "INTEGER"),  # the planned shipment the order goes on
+    ("projects", "lcl_rate", "FLOAT NOT NULL DEFAULT 0"),  # LCL price per CBM, CNY
+    ("projects", "plan_split", "BOOLEAN NOT NULL DEFAULT TRUE"),  # the container plan may split an order
+    ("project_lists", "rate", "FLOAT NOT NULL DEFAULT 0"),  # a container's freight price, CNY
     ("products", "cheaper", "VARCHAR(240) NOT NULL DEFAULT ''"),
     ("products", "cheaper_price", "FLOAT NOT NULL DEFAULT 0"),  # the budget price per unit for the cheaper option (CNY; 0 = none)  # look for a cheaper option of this product (the note; '' = not)  # the order's version the changes are counted from (ordering.set_baseline)
     ("projects", "show_currency", "VARCHAR(3) NOT NULL DEFAULT 'CNY'"),  # the designer's pages: amounts in USD or CNY
